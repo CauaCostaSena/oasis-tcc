@@ -19,7 +19,7 @@
 .an-fav-rodape select.field:hover:not(:focus) { border-color: var(--border); }
 
 /* Barra de ação que acompanha a rolagem em Favoritos. */
-.an-acao { position: sticky; bottom: 1rem; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }
+.an-acao { position: sticky; bottom: calc(var(--dock-altura) + 0.5rem); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }
 
 /* Linha de comparação salva. */
 .an-linha { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; align-items: center; padding: 1rem 1.25rem; transition: background-color var(--dur-2) ease; }
@@ -51,7 +51,3 @@
 details.group > summary { list-style: none; }
 details.group > summary::-webkit-details-marker { display: none; }
 
-/* No celular a navegação fica fixa embaixo (cerca de 60px com bordas e respiro): a barra de comparar para acima dela. */
-@media (max-width: 47.99rem) {
-  .an-acao { bottom: calc(60px + 0.75rem + env(safe-area-inset-bottom)); }
-}

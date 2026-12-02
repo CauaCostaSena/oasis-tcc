@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { cnpjValido } from "@/lib/cnpj";
+import { erroSenha } from "@/lib/senha";
 import { criarSessao, encerrarSessao } from "@/lib/session";
 
 // `valores` devolve o que foi digitado (nunca a senha), pois o React limpa o formulário após a ação.
@@ -22,7 +23,8 @@ export async function cadastrar(_: Estado, f: FormData): Promise<Estado> {
   if (nome.length < 2) return { erro: "Informe o nome da empresa.", valores };
   if (!cnpjValido(cnpj)) return { erro: "CNPJ inválido.", valores };
   if (!/^\S+@\S+\.\S+$/.test(email)) return { erro: "E-mail inválido.", valores };
-  if (senha.length < 8) return { erro: "A senha deve ter pelo menos 8 caracteres.", valores };
+  const fraca = erroSenha(senha);
+  if (fraca) return { erro: fraca, valores };
 
   // Limites provisórios; -1 significa ilimitado.
   const gratuito = await db.plano.upsert({

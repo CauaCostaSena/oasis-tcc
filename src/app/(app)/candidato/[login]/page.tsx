@@ -4,16 +4,21 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
   ArrowLeft, AtSign, BookMarked, BookmarkCheck, Briefcase, Building2, CalendarDays, ExternalLink, GitCompareArrows,
-  GitFork, Globe, Lock, Mail, MapPin, Sparkles, Star, Users,
+  GitFork, Globe, Link2, Lock, Mail, MapPin, Phone, Sparkles, Star, Users,
 } from "lucide-react";
+import { AlteradoPor } from "@/components/Avatar";
 import BotaoFavorito from "@/components/BotaoFavorito";
 import Carregando from "@/components/Carregando";
 import FormAvaliacao, { BotaoExcluirAvaliacao } from "@/components/FormAvaliacao";
 import { analisar } from "@/lib/analise";
 import { db } from "@/lib/db";
-import { LOGIN_VALIDO, obterPerfil, obterRepos, type Repo } from "@/lib/github";
+import { LOGIN_VALIDO, obterAtividade, obterContatosPublicos, obterPerfil, obterRepos, type Repo } from "@/lib/github";
+import { MapaAtividade } from "@/components/Atividade";
+import { BotaoExcluirContato, FormContato, SeletorResultado } from "@/components/Portfolio";
+import { DIAS_SEMANA, resumoAtividade } from "@/lib/atividade";
 import { favoritosDe } from "@/lib/preferencias";
 import { empresaAtual } from "@/lib/session";
+import { CANAIS, pastasVisiveis, type Canal } from "@/lib/visibilidade";
 
 export const metadata = { title: "Perfil do candidato — Oásis" };
 
@@ -54,7 +59,7 @@ async function Conteudo({ params }: { params: Promise<{ login: string }> }) {
 
   const analise = analisar(perfil, repos);
   const maisUsada = analise.linguagens[0]?.[1] ?? 1;
-  const aviso = (await favoritosDe(empresa.id, [perfil.login])).get(perfil.login);
+  const aviso = (await favoritosDe(empresa.id, empresa.recrutador.id, [perfil.login])).get(perfil.login);
   // Públicos da empresa + os privados de quem está logado.
   const avaliacoes = await db.avaliacao.findMany({
     where: {
@@ -65,6 +70,19 @@ async function Conteudo({ params }: { params: Promise<{ login: string }> }) {
     orderBy: { criadoEm: "desc" },
     include: { recrutador: true },
   });
+
+  const [manual, contatos, portfolios] = await Promise.all([
+    db.contatoCandidato.findUnique({ where: { empresaId_githubLogin: { empresaId: empresa.id, githubLogin: perfil.login } } }),
+    db.contato.findMany({
+      where: { empresaId: empresa.id, githubLogin: perfil.login },
+      include: { recrutador: true, alteradoPor: true },
+      orderBy: { criadoEm: "desc" },
+    }),
+    db.portfolio.findMany({
+      where: { candidatos: { some: { githubLogin: perfil.login } }, pasta: pastasVisiveis(empresa.id, empresa.recrutador.id) },
+      select: { id: true, nome: true },
+    }),
+  ]);
 
   const numeros: [number, string][] = [
     [analise.reposProprios, "repositórios próprios"],
@@ -139,6 +157,72 @@ async function Conteudo({ params }: { params: Promise<{ login: string }> }) {
       </header>
 
       <section className="mt-10">
+        <h2 className="text-xl font-bold">Contato e abordagem</h2>
+        <p className="subtitulo mt-1">Contatos públicos do GitHub e os que a equipe conseguiu. As tentativas entram nos relatórios.</p>
+        <div className="card mt-4 space-y-4 p-5">
+          <Suspense fallback={<div className="esqueleto h-8" />}>
+            <ContatosExtras login={perfil.login} />
+          </Suspense>
+          {manual && (manual.telefone || manual.linkedin || manual.outro) && (
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              {manual.telefone && <li className="inline-flex items-center gap-1.5"><Phone size={14} className="text-muted" /> {manual.telefone}</li>}
+              {manual.linkedin && (
+                <li>
+                  <a href={manual.linkedin} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 break-all hover:text-primary hover:underline">
+                    <Link2 size={14} className="text-muted" /> {manual.linkedin.replace(/^https?:\/\//, "")}
+                  </a>
+                </li>
+              )}
+              {manual.outro && <li className="inline-flex items-center gap-1.5"><Link2 size={14} className="text-muted" /> {manual.outro}</li>}
+            </ul>
+          )}
+          {portfolios.length > 0 && (
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted">Nos portfólios:</span>
+              {portfolios.map((p) => (
+                <Link key={p.id} href={`/portfolios/${p.id}`} className="chip">
+                  {p.nome}
+                </Link>
+              ))}
+              <span className="text-xs text-muted">(telefone e LinkedIn se editam dentro do portfólio)</span>
+            </p>
+          )}
+          <div className="border-t border-border pt-4">
+            <p className="mb-3 font-semibold">Registrar tentativa de contato</p>
+            <FormContato portfolioId={null} candidatos={[perfil.login]} />
+          </div>
+          {contatos.length > 0 && (
+            <ul className="divide-y divide-border border-t border-border">
+              {contatos.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm">
+                  <span className="chip chip-neutro">{CANAIS[c.canal as Canal] ?? c.canal}</span>
+                  <span className="text-muted">
+                    {c.recrutador?.nome ?? "Perfil removido"} · {c.criadoEm.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                  </span>
+                  {c.observacao && <span className="basis-full whitespace-pre-wrap break-words text-muted">{c.observacao}</span>}
+                  <AlteradoPor c={c} />
+                  <span className="ml-auto flex items-center gap-1">
+                    <SeletorResultado id={c.id} atual={c.resultado} />
+                    {(c.recrutadorId === empresa.recrutador.id || c.recrutadorId === null) && <BotaoExcluirContato id={c.id} />}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="mt-12">
+        <h2 className="text-xl font-bold">Atividade no último ano</h2>
+        <p className="subtitulo mt-1">Contribuições públicas por dia. Passe o mouse num quadrado para ver a data.</p>
+        <div className="card mt-4 overflow-x-auto p-5">
+          <Suspense fallback={<div className="esqueleto h-28" />}>
+            <AtividadeCandidato login={perfil.login} />
+          </Suspense>
+        </div>
+      </section>
+
+      <section className="mt-12">
         <h2 className="text-xl font-bold">Resumo dos repositórios</h2>
         <p className="subtitulo mt-1 flex items-center gap-1.5">
           <Sparkles size={14} className="shrink-0 text-primary" /> Resumo automático dos repositórios
@@ -268,6 +352,41 @@ async function Conteudo({ params }: { params: Promise<{ login: string }> }) {
           </p>
         )}
       </section>
+    </>
+  );
+}
+
+/** Redes cadastradas no GitHub e links de contato do README do perfil (carrega à parte). */
+async function ContatosExtras({ login }: { login: string }) {
+  const lista = await obterContatosPublicos(login).catch(() => null);
+  if (lista === null) return <p className="text-sm text-muted">Não foi possível ler as redes e o README do GitHub agora.</p>;
+  if (lista.length === 0) return <p className="text-sm text-muted">Sem redes sociais nem links de contato no README do perfil.</p>;
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      {lista.map((c) => (
+        <li key={c.url}>
+          <a href={c.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 break-all hover:text-primary hover:underline">
+            {c.tipo === "E-mail" ? <Mail size={14} className="text-muted" /> : <Link2 size={14} className="text-muted" />} {c.tipo}: {c.valor}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function AtividadeCandidato({ login }: { login: string }) {
+  const atividade = await obterAtividade(login).catch(() => null);
+  if (!atividade) return <p className="text-sm text-muted">Não foi possível carregar a atividade do GitHub agora.</p>;
+  const r = resumoAtividade(atividade.dias);
+  return (
+    <>
+      <MapaAtividade dias={atividade.dias} cor="var(--primary)" />
+      <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <div><dt className="text-muted">Contribuições</dt><dd className="num font-mono font-semibold">{r.total.toLocaleString("pt-BR")}</dd></div>
+        <div><dt className="text-muted">Dias ativos</dt><dd className="num font-mono font-semibold">{r.ativos}</dd></div>
+        <div><dt className="text-muted">Maior sequência</dt><dd className="num font-mono font-semibold">{r.maiorSequencia} dias</dd></div>
+        <div><dt className="text-muted">Dia mais ativo</dt><dd className="font-semibold">{r.diaSemanaTop === null ? "—" : DIAS_SEMANA[r.diaSemanaTop]}</dd></div>
+      </dl>
     </>
   );
 }

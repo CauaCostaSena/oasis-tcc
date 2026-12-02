@@ -4,7 +4,7 @@ import { db } from "./db";
 import type { Filtros } from "./filtros";
 import { buscarCandidatos } from "./github";
 
-type Empresa = { id: number; plano: { limiteBuscasMes: number } };
+type Empresa = { id: number; plano: { limiteBuscasMes: number }; recrutador: { id: number } };
 
 // Consultas distintas por empresa por minuto; repetir a mesma (recarregar, favoritar) não conta.
 // shortcut: memória de um só processo, com vários servidores mover para o banco.
@@ -22,10 +22,12 @@ function excedeuRitmo(empresaId: number, consulta: string) {
   return false;
 }
 
+// Repetir a mesma busca (recarregar, voltar, reabrir, "Repetir busca") dentro desta janela não gasta o limite.
+const JANELA_REPETIDA = 30 * 60_000;
+
 /**
  * Executa a busca respeitando o plano. Só a página 1 conta como busca nova e vai para o
- * histórico; repetir a mesma busca no mesmo minuto (recarregar a página) não gasta o limite.
- * Limite -1 = ilimitado.
+ * histórico; a mesma busca repetida em até 30 minutos não gasta o limite. Limite -1 = ilimitado.
  */
 export async function executarBusca(empresa: Empresa, f: Filtros, pagina: number) {
   if (excedeuRitmo(empresa.id, JSON.stringify([f, pagina]))) {
@@ -33,10 +35,19 @@ export async function executarBusca(empresa: Empresa, f: Filtros, pagina: number
   }
   if (pagina !== 1) return { resultado: await buscarCandidatos(f, pagina) };
 
-  const minuto = Math.floor(Date.now() / 60_000);
-  const chave = createHash("sha1").update(JSON.stringify([empresa.id, f, minuto])).digest("hex");
+  // chave = hash(empresa + filtros):minuto. O prefixo acha a repetida; o minuto mantém a chave única
+  // para que duas requisições simultâneas iguais gravem uma busca só.
+  const hash = createHash("sha1").update(JSON.stringify([empresa.id, f])).digest("hex");
+  const chave = `${hash}:${Math.floor(Date.now() / 60_000)}`;
 
-  const repetida = await db.busca.findUnique({ where: { chave } });
+  const repetida = await db.busca.findFirst({
+    where: {
+      empresaId: empresa.id,
+      chave: { startsWith: `${hash}:` },
+      criadoEm: { gte: new Date(Date.now() - JANELA_REPETIDA) },
+    },
+    select: { id: true },
+  });
 
   if (!repetida && empresa.plano.limiteBuscasMes >= 0) {
     const agora = new Date();
@@ -57,6 +68,7 @@ export async function executarBusca(empresa: Empresa, f: Filtros, pagina: number
       await db.busca.create({
         data: {
           empresaId: empresa.id,
+          recrutadorId: empresa.recrutador.id,
           linguagem: f.linguagens.join(", ") || null,
           localizacao: f.regioes.join(", ") || null,
           filtros: f, // o conjunto completo; as duas colunas acima servem só para consulta rápida

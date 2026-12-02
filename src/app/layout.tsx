@@ -22,7 +22,8 @@ export const metadata: Metadata = {
 };
 
 // Aplica o tema salvo antes da primeira pintura, para não piscar o tema errado.
-const TEMA = `try{if(localStorage.getItem("tema")==="claro")document.documentElement.dataset.tema="claro"}catch{}`;
+// "sistema" segue o aparelho, inclusive se ele trocar com a página aberta. Mesma regra de lib/tema.ts.
+const TEMA = `try{var q=matchMedia("(prefers-color-scheme: light)"),d=document.documentElement,a=function(){var t=localStorage.getItem("tema");if(t==="claro"||(t==="sistema"&&q.matches))d.dataset.tema="claro";else delete d.dataset.tema};a();q.addEventListener("change",function(){if(localStorage.getItem("tema")==="sistema")a()})}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -35,7 +36,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: TEMA }} />
         {children}
-        <Toaster position="bottom-right" closeButton />
+        {/* Acima do dock do app (que ocupa o centro de baixo). */}
+        <Toaster position="bottom-right" closeButton offset={{ bottom: "7.5rem", right: "1rem" }} mobileOffset={{ bottom: "6.5rem" }} />
       </body>
     </html>
   );

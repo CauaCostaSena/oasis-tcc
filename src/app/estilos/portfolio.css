@@ -1,0 +1,41 @@
+/* Portfólio: capa de vidro fosco com folhas atrás (referência do vídeo), parada e sem brilho, a pedido. */
+
+.portfolio-capa {
+  position: relative; display: block; aspect-ratio: 3 / 4; isolation: isolate;
+  color: #f3fbfa; text-decoration: none;
+}
+/* Duas folhas de papel saindo pela direita, atrás da capa. */
+.portfolio-capa::before, .portfolio-capa::after {
+  content: ""; position: absolute; z-index: -1; border-radius: 0.6rem;
+  background: #e8f0ee; border: 1px solid rgb(0 0 0 / 0.08);
+}
+.portfolio-capa::before { inset: 3% -3% 2% 6%; }
+.portfolio-capa::after { inset: 6% -6% 4% 10%; background: #d9e4e1; z-index: -2; }
+.portfolio-frente {
+  position: absolute; inset: 0; display: flex; flex-direction: column; padding: 1.1rem 1rem 0.9rem;
+  border-radius: 0.75rem; overflow: hidden;
+  /* Vidro fosco tingido pela cor escolhida: base escura + clareira no meio, sem animação. */
+  background:
+    radial-gradient(70% 55% at 50% 45%, color-mix(in srgb, var(--cor) 35%, #ffffff 0%) 0%, transparent 70%),
+    linear-gradient(160deg, color-mix(in srgb, var(--cor) 92%, #ffffff), color-mix(in srgb, var(--cor) 70%, #020807));
+  border: 1px solid color-mix(in srgb, var(--cor) 45%, #ffffff);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), inset 6px 0 0 rgb(255 255 255 / 0.12);
+  transition: border-color var(--dur-1) ease;
+}
+.portfolio-capa:hover .portfolio-frente, .portfolio-capa:focus-visible .portfolio-frente { border-color: #ffffff; }
+.portfolio-capa:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 0.75rem; }
+.portfolio-rotulo { font-family: var(--font-geist-mono), monospace; font-size: 0.625rem; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.8; }
+.portfolio-clipe { position: absolute; right: -0.35rem; top: 38%; width: 0.7rem; height: 2.2rem; border-radius: 0.2rem; background: #0b0f0f; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
+
+/* Faixa do topo da página do portfólio, na cor dele. */
+.portfolio-faixa { height: 5.5rem; background: linear-gradient(120deg, color-mix(in srgb, var(--cor) 85%, #ffffff), color-mix(in srgb, var(--cor) 60%, #020807)); }
+
+/* Escolha de cor: bolinhas com anel quando marcada. */
+.cor-opcao { position: relative; display: inline-flex; width: 2rem; height: 2rem; border-radius: 9999px; cursor: pointer; background: var(--cor); }
+.cor-opcao input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.cor-opcao:has(input:checked) { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--foreground); }
+.cor-opcao:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-frente { transition: none; }
+}

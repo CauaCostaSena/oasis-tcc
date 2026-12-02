@@ -3,36 +3,28 @@ import { Suspense } from "react";
 import { LogOut, Users } from "lucide-react";
 import { sair } from "@/app/actions/auth";
 import { trocarPerfil } from "@/app/actions/recrutadores";
+import Avatar from "@/components/Avatar";
 import BotaoTema from "@/components/BotaoTema";
 import Logo from "@/components/Logo";
-import NavApp, { BotaoBuscar, Sino } from "@/components/NavApp";
+import Dock from "@/components/Dock";
+import { BotaoBuscar, Sino } from "@/components/NavApp";
 import { BuscaGlobal } from "@/components/Spotlight";
 import { db } from "@/lib/db";
 import { filtrosSalvos } from "@/lib/preferencias";
 import { empresaAtual } from "@/lib/session";
 
-// A casca (barra lateral e links) é estática; só <Recrutador> lê a sessão, dentro do Suspense.
+// A casca (barra do topo e dock) é estática; só <Recrutador> lê a sessão, dentro do Suspense.
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <aside className="casca-barra relative z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 md:fixed md:inset-y-0 md:left-0 md:w-60 md:flex-col md:flex-nowrap md:items-stretch md:gap-4 md:border-b-0 md:border-r md:px-4 md:py-5">
-        <Link href="/painel" aria-label="Oásis — início" className="md:px-2">
+      <header className="casca-barra sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 md:flex-nowrap md:px-6">
+        <Link href="/painel" aria-label="Oásis — início">
           <Logo />
         </Link>
-        <div className="order-last w-full md:order-none">
+        <div className="order-last w-full md:order-none md:mx-auto md:w-full md:max-w-md">
           <BotaoBuscar />
         </div>
-        {/* usePathname suspende em rotas dinâmicas (/candidato/[login]); o Suspense mantém o resto estático. */}
-        {/* Celular: barra fixa embaixo com os 5 itens. Desktop: coluna da barra lateral. */}
-        <nav
-          aria-label="Seções"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:static md:order-none md:w-full md:flex-1 md:border-0 md:bg-transparent md:pb-0 md:backdrop-blur-none"
-        >
-          <Suspense>
-            <NavApp />
-          </Suspense>
-        </nav>
-        <div className="ml-auto flex items-center gap-1 md:ml-0 md:flex-col md:items-stretch md:gap-2">
+        <div className="ml-auto flex items-center gap-1 md:ml-0 md:gap-2">
           <Suspense>
             <Recrutador />
           </Suspense>
@@ -50,8 +42,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </form>
           </div>
         </div>
-      </aside>
-      <div className="pb-20 md:pb-0 md:pl-60">{children}</div>
+      </header>
+      <div className="pb-[var(--dock-altura)]">{children}</div>
+      {/* Fora do header: o backdrop-filter dele prenderia o position: fixed do dock. usePathname pede Suspense. */}
+      <Suspense>
+        <Dock />
+      </Suspense>
     </>
   );
 }
@@ -61,21 +57,24 @@ async function Recrutador() {
   const empresa = await empresaAtual();
   const eu = empresa.recrutador;
   const [avisos, salvos] = await Promise.all([
-    db.notificacao.findMany({
-      where: { empresaId: empresa.id, OR: [{ autorId: { not: eu.id } }, { autorId: null }] },
-      orderBy: { criadoEm: "desc" },
-      take: 15,
-    }),
+    // Avisos desligados nas Configurações: o sino fica vazio.
+    eu.avisos
+      ? db.notificacao.findMany({
+          where: { empresaId: empresa.id, OR: [{ autorId: { not: eu.id } }, { autorId: null }] },
+          orderBy: { criadoEm: "desc" },
+          take: 15,
+        })
+      : [],
     filtrosSalvos(eu.id),
   ]);
 
   return (
     <>
-      <div className="flex items-center gap-2 md:rounded-xl md:border md:border-border md:p-2">
-        <span className="display hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary font-bold text-on-primary md:flex">
-          {eu.nome[0].toUpperCase()}
-        </span>
-        <span className="hidden min-w-0 flex-1 md:block">
+      <div className="flex items-center gap-2">
+        <Link href="/configuracoes" title="Configurações" className="hidden rounded-full md:flex">
+          <Avatar r={eu} tamanho={36} />
+        </Link>
+        <span className="hidden min-w-0 max-w-40 lg:block">
           <span className="block truncate text-sm font-semibold">{eu.nome}</span>
           <span className="block truncate text-xs text-muted">{empresa.nome}</span>
         </span>

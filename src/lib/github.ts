@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { Octokit } from "octokit";
+import type { Atividade } from "./atividade";
 import { db } from "./db";
 import { montarQuery, ORDENS, type Filtros } from "./filtros";
 
@@ -110,6 +111,86 @@ export function obterRepos(login: string): Promise<Repo[]> {
       topicos: r.topics ?? [],
       arquivado: r.archived ?? false,
     }));
+  });
+}
+
+type RespostaAtividade = {
+  user: {
+    contributionsCollection: {
+      contributionCalendar: { totalContributions: number; weeks: { contributionDays: { date: string; contributionCount: number; weekday: number }[] }[] };
+      commitContributionsByRepository: {
+        repository: { nameWithOwner: string; url: string };
+        primeiros: { totalCount: number; nodes: { occurredAt: string }[] };
+        ultimos: { nodes: { occurredAt: string }[] };
+      }[];
+    };
+  } | null;
+};
+
+/** Calendário de contribuições do último ano e os repositórios com commits (GraphQL; exige GITHUB_TOKEN). */
+export function obterAtividade(login: string): Promise<Atividade> {
+  return comCache(`atv1:${login}`, async () => {
+    const r = await octokit.graphql<RespostaAtividade>(
+      `query($login: String!) { user(login: $login) { contributionsCollection {
+        contributionCalendar { totalContributions weeks { contributionDays { date contributionCount weekday } } }
+        commitContributionsByRepository(maxRepositories: 8) {
+          repository { nameWithOwner url }
+          primeiros: contributions(first: 1, orderBy: { field: OCCURRED_AT, direction: ASC }) { totalCount nodes { occurredAt } }
+          ultimos: contributions(first: 1, orderBy: { field: OCCURRED_AT, direction: DESC }) { nodes { occurredAt } }
+        } } } }`,
+      { login },
+    );
+    const c = r.user?.contributionsCollection;
+    if (!c) return { total: 0, dias: [], repos: [] }; // o cache guarda JSON, então nada de null
+    return {
+      total: c.contributionCalendar.totalContributions,
+      dias: c.contributionCalendar.weeks.flatMap((w) =>
+        w.contributionDays.map((d) => ({ data: d.date, total: d.contributionCount, semana: d.weekday })),
+      ),
+      repos: c.commitContributionsByRepository
+        .filter((x) => x.primeiros.nodes[0] && x.ultimos.nodes[0])
+        .map((x) => ({
+          repo: x.repository.nameWithOwner,
+          url: x.repository.url,
+          commits: x.primeiros.totalCount,
+          inicio: x.primeiros.nodes[0].occurredAt,
+          fim: x.ultimos.nodes[0].occurredAt,
+        })),
+    };
+  });
+}
+
+export type ContatoPublico = { tipo: string; valor: string; url: string };
+
+// Links de contato que aparecem no README do perfil (repositório <login>/<login>).
+const PADROES_README: [string, RegExp, (m: string) => string][] = [
+  ["LinkedIn", /https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/in\/[\w%-]+\/?/gi, (m) => m],
+  ["WhatsApp", /https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)\/?\+?\d{8,15}/gi, (m) => m],
+  ["Telegram", /https?:\/\/t\.me\/[\w]{4,}/gi, (m) => m],
+  ["E-mail", /mailto:[\w.+-]+@[\w-]+\.[\w.-]+/gi, (m) => m],
+];
+
+/** Redes sociais cadastradas no GitHub + links de contato do README do perfil. Só o que é público. */
+export function obterContatosPublicos(login: string): Promise<ContatoPublico[]> {
+  return comCache(`ctt1:${login}`, async () => {
+    const lista: ContatoPublico[] = [];
+    const { data: redes } = await octokit.rest.users.listSocialAccountsForUser({ username: login }).catch(() => ({ data: [] }));
+    for (const r of redes) lista.push({ tipo: r.provider === "generic" ? "Site" : r.provider[0].toUpperCase() + r.provider.slice(1), valor: r.url.replace(/^https?:\/\//, ""), url: r.url });
+    try {
+      const { data } = await octokit.rest.repos.getReadme({ owner: login, repo: login, mediaType: { format: "raw" } });
+      const texto = String(data);
+      for (const [tipo, re, url] of PADROES_README) {
+        for (const m of new Set(texto.match(re) ?? [])) {
+          const u = url(m);
+          if (!lista.some((x) => x.url.toLowerCase().replace(/\/$/, "") === u.toLowerCase().replace(/\/$/, ""))) {
+            lista.push({ tipo, valor: u.replace(/^mailto:|^https?:\/\//i, ""), url: u });
+          }
+        }
+      }
+    } catch (e) {
+      if ((e as { status?: number }).status !== 404) throw e; // sem README de perfil é o caso comum
+    }
+    return lista;
   });
 }
 

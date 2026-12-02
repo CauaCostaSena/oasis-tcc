@@ -1,8 +1,11 @@
 @import "tailwindcss";
-@import "./estilos/landing.css";
 @import "./estilos/acesso.css";
 @import "./estilos/app.css";
 @import "./estilos/analise.css";
+@import "./estilos/portfolio.css";
+@import "./estilos/dock.css";
+@import "./estilos/tema.css";
+@import "./estilos/config.css";
 
 /* Tema escuro é o padrão; o claro entra com data-tema="claro" no <html> (ver BotaoTema). */
 :root {
@@ -33,7 +36,8 @@
   --r-card: 1rem;
   --r-controle: 0.75rem;
 }
-:root[data-tema="claro"] {
+/* .tema-claro força o claro só num pedaço (ex.: a janela de planos da landing, que é sempre clara). */
+:root[data-tema="claro"], .tema-claro {
   --background: #f2f8f7;
   --surface: #ffffff;
   --surface-2: #e8f2f0;
@@ -148,21 +152,6 @@ table, input, .num, .display { font-variant-numeric: tabular-nums; }
 .field:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 .alerta { border-radius: var(--r-controle); background: var(--danger-soft); color: var(--danger); padding: 0.6rem 0.9rem; font-size: 0.875rem; }
 
-/* ---------- Card 3D (Tilt) ---------- */
-.tilt { perspective: 900px; }
-.tilt-in {
-  position: relative; height: 100%;
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-  transform-style: preserve-3d; will-change: transform;
-}
-.tilt[data-ativo] .tilt-in { transition-duration: 0.08s; }
-.tilt-brilho {
-  pointer-events: none; position: absolute; inset: 0; border-radius: inherit; z-index: 5;
-  background: radial-gradient(22rem circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.16), transparent 55%);
-  opacity: 0; transition: opacity 0.3s ease;
-}
-.tilt[data-ativo] .tilt-brilho { opacity: 1; }
 
 /* ---------- Pasta ---------- */
 .pasta { position: relative; aspect-ratio: 5 / 4; }
@@ -321,6 +310,5 @@ html [data-sonner-toast][data-type="error"] [data-icon] { color: var(--danger); 
   .neon-salvo::before, .neon-salvo::after, .neon-check .cx i, .neon-check b, dialog.popup[open] { animation: none; }
   .neon-salvo::before { background: #fe5f2f; }
   .neon-salvo::after { display: none; }
-  .tilt-in, .pasta-papel, .pasta-frente, .btn, .card { transition: none; }
-  .tilt-in { transform: none; }
+  .pasta-papel, .pasta-frente, .btn, .card { transition: none; }
 }

@@ -36,18 +36,132 @@ model Empresa {
   pastas     Pasta[]
   comparacoes Comparacao[]
   notificacoes Notificacao[]
+  contatos   Contato[]
+  contatosCandidatos ContatoCandidato[]
 }
 
-// Pasta criada pela empresa para organizar favoritos; excluir a pasta não exclui os favoritos.
+// Pasta para organizar favoritos; excluir a pasta não exclui os favoritos.
+// Quem vê: todos da empresa se `todos`; senão só o criador e os membros. Pastas antigas (sem criador) são de todos.
 model Pasta {
-  id        Int        @id @default(autoincrement())
-  empresaId Int
-  nome      String
-  criadoEm  DateTime   @default(now())
-  empresa   Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  favoritos Favorito[]
+  id         Int           @id @default(autoincrement())
+  empresaId  Int
+  nome       String
+  criadorId  Int?
+  todos      Boolean       @default(true)
+  criadoEm   DateTime      @default(now())
+  empresa    Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  criador    Recrutador?   @relation("PastasCriadas", fields: [criadorId], references: [id], onDelete: SetNull)
+  favoritos  Favorito[]
+  membros    PastaMembro[]
+  portfolios Portfolio[]
 
   @@index([empresaId])
+}
+
+model PastaMembro {
+  pastaId      Int
+  recrutadorId Int
+  pasta        Pasta      @relation(fields: [pastaId], references: [id], onDelete: Cascade)
+  recrutador   Recrutador @relation(fields: [recrutadorId], references: [id], onDelete: Cascade)
+
+  @@id([pastaId, recrutadorId])
+}
+
+// Portfólio dentro de uma pasta: reúne 1 ou mais candidatos (só favoritos) com anotações do recrutador.
+model Portfolio {
+  id         Int                  @id @default(autoincrement())
+  pastaId    Int
+  nome       String
+  cor        String
+  criadorId  Int?
+  criadoEm   DateTime             @default(now())
+  pasta      Pasta                @relation(fields: [pastaId], references: [id], onDelete: Cascade)
+  criador    Recrutador?          @relation(fields: [criadorId], references: [id], onDelete: SetNull)
+  candidatos PortfolioCandidato[]
+  notas      NotaPortfolio[]
+  contatos   Contato[]
+
+  @@index([pastaId])
+}
+
+model PortfolioCandidato {
+  portfolioId Int
+  githubLogin String
+  criadoEm    DateTime  @default(now())
+  portfolio   Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+
+  @@id([portfolioId, githubLogin])
+}
+
+// tipo: "nota" | "positivo" | "negativo"; githubLogin null = sobre o portfólio todo.
+model NotaPortfolio {
+  id           Int         @id @default(autoincrement())
+  portfolioId  Int
+  githubLogin  String?
+  tipo         String
+  texto        String      @db.Text
+  recrutadorId Int?
+  criadoEm     DateTime    @default(now())
+  portfolio    Portfolio   @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  recrutador   Recrutador? @relation(fields: [recrutadorId], references: [id], onDelete: SetNull)
+
+  @@index([portfolioId])
+}
+
+// Tentativa de contato com um candidato. resultado: "sem_resposta" | "em_conversa" | "entrevista" | "recusou".
+model Contato {
+  id           Int         @id @default(autoincrement())
+  empresaId    Int
+  recrutadorId Int?
+  portfolioId  Int?
+  githubLogin  String
+  canal        String
+  resultado    String
+  observacao   String?     @db.Text
+  criadoEm     DateTime    @default(now())
+  atualizadoEm DateTime    @updatedAt
+  // Último recrutador que mudou o resultado (aparece quando não é quem registrou).
+  alteradoPorId Int?
+  empresa      Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  recrutador   Recrutador? @relation("ContatoAutor", fields: [recrutadorId], references: [id], onDelete: SetNull)
+  alteradoPor  Recrutador? @relation("ContatoAlteradoPor", fields: [alteradoPorId], references: [id], onDelete: SetNull)
+  portfolio    Portfolio?  @relation(fields: [portfolioId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, criadoEm])
+}
+
+// Contatos que o GitHub não tem (telefone, LinkedIn), preenchidos pelo recrutador.
+model ContatoCandidato {
+  empresaId    Int
+  githubLogin  String
+  telefone     String?
+  linkedin     String?
+  outro        String?
+  atualizadoEm DateTime @updatedAt
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@id([empresaId, githubLogin])
+}
+
+// Atributo da comparação manual (ex.: "Sabe Docker"), criado por um recrutador para uso próprio.
+model Atributo {
+  id           Int             @id @default(autoincrement())
+  recrutadorId Int
+  nome         String
+  criadoEm     DateTime        @default(now())
+  recrutador   Recrutador      @relation(fields: [recrutadorId], references: [id], onDelete: Cascade)
+  marcas       MarcaAtributo[]
+
+  @@index([recrutadorId])
+}
+
+// Existir a linha = o recrutador marcou o atributo para este candidato.
+model MarcaAtributo {
+  atributoId  Int
+  githubLogin String
+  atributo    Atributo @relation(fields: [atributoId], references: [id], onDelete: Cascade)
+
+  @@id([atributoId, githubLogin])
 }
 
 // Perfil de um recrutador dentro do login da empresa; entra-se nele com um PIN de 4 dígitos.
@@ -64,10 +178,30 @@ model Recrutador {
   comparacoes Comparacao[]
   comentarios ComentarioComparacao[]
   notificacoes Notificacao[]
+  pastasCriadas Pasta[]         @relation("PastasCriadas")
+  pastasMembro  PastaMembro[]
+  portfolios    Portfolio[]
+  notasPortfolio NotaPortfolio[]
+  contatos      Contato[]       @relation("ContatoAutor")
+  contatosAlterados Contato[]   @relation("ContatoAlteradoPor")
+  atributos     Atributo[]
+  buscas        Busca[]
+  foto          FotoRecrutador?
+  // Quando a foto mudou (null = sem foto); vai na URL da imagem para o navegador não mostrar a antiga.
+  fotoEm        DateTime?
+  // Desligado: o sino não mostra avisos para este perfil.
+  avisos        Boolean         @default(true)
   // Notificações criadas depois desta data contam como não lidas para este perfil.
   notificacoesVistasEm DateTime @default(now())
 
   @@index([empresaId])
+}
+
+// Foto do recrutador (data URL já reduzida no navegador). Tabela à parte para não carregar a imagem em toda consulta de perfil.
+model FotoRecrutador {
+  recrutadorId Int        @id
+  dados        String     @db.MediumText
+  recrutador   Recrutador @relation(fields: [recrutadorId], references: [id], onDelete: Cascade)
 }
 
 // Preferência de busca de um recrutador ("filtro personalizado"); `filtros` segue o tipo Filtros de lib/filtros.ts.
@@ -160,11 +294,14 @@ model Avaliacao {
 model Busca {
   id          Int      @id @default(autoincrement())
   empresaId   Int
+  // Quem buscou (para os relatórios); buscas antigas ficam sem.
+  recrutadorId Int?
+  recrutador  Recrutador? @relation(fields: [recrutadorId], references: [id], onDelete: SetNull)
   linguagem   String?
   localizacao String?
   filtros     Json?
   total       Int
-  // Hash de empresa + filtros + minuto: duas requisições simultâneas iguais gravam uma busca só.
+  // "hash(empresa + filtros):minuto": o prefixo acha a busca repetida (30 min); o minuto evita gravar duas iguais ao mesmo tempo.
   chave       String?  @unique
   criadoEm    DateTime @default(now())
   empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)

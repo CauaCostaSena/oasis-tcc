@@ -51,7 +51,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   }
 
   // Quem a empresa já salvou não volta como indicação, a menos que o switch "Mostrar já salvos" esteja ligado.
-  const salvos = r ? await favoritosDe(empresa.id, r.perfis.map((p) => p.login)) : new Map<string, string>();
+  const salvos = r ? await favoritosDe(empresa.id, empresa.recrutador.id, r.perfis.map((p) => p.login)) : new Map<string, string>();
   const visiveis = r ? (mostrarSalvos ? r.perfis : r.perfis.filter((p) => !salvos.has(p.login))) : [];
   const ocultos = r ? r.perfis.length - visiveis.length : 0;
 

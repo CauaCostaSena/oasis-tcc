@@ -70,3 +70,57 @@ test("similaridade: igual = 100, sem nada em comum fica baixa, e aponta os ponto
   assert.ok(parecido.pct > 60 && parecido.pct < 100, String(parecido.pct));
   assert.ok(parecido.pontos.includes("Linguagens em comum: Dart"));
 });
+
+import { diasEntre, nivel, resumoAtividade } from "./atividade.ts";
+import { podeAdministrar, podeVerPasta } from "./visibilidade.ts";
+import { agrupar, conversao } from "./relatorios.ts";
+
+test("atividade: total, dias ativos, maior sequência, dia e mês mais ativos", () => {
+  const dias = [
+    { data: "2026-01-04", total: 0, semana: 0 },
+    { data: "2026-01-05", total: 3, semana: 1 },
+    { data: "2026-01-06", total: 1, semana: 2 },
+    { data: "2026-01-07", total: 0, semana: 3 },
+    { data: "2026-02-02", total: 5, semana: 1 },
+  ];
+  const r = resumoAtividade(dias);
+  assert.equal(r.total, 9);
+  assert.equal(r.ativos, 3);
+  assert.equal(r.maiorSequencia, 2);
+  assert.equal(r.diaSemanaTop, 1);
+  assert.equal(r.mesTop, "2026-02");
+  assert.equal(resumoAtividade([{ data: "2026-01-01", total: 0, semana: 4 }]).diaSemanaTop, null);
+  assert.equal(diasEntre("2026-01-01T10:00:00Z", "2026-01-03T01:00:00Z"), 3);
+  assert.deepEqual([0, 1, 5, 10].map((t) => nivel(t, 10)), [0, 1, 2, 4]);
+});
+
+test("pastas: quem vê e quem administra", () => {
+  const privada = { todos: false, criadorId: 1, membros: [{ recrutadorId: 2 }] };
+  assert.equal(podeVerPasta(privada, 1), true);
+  assert.equal(podeVerPasta(privada, 2), true);
+  assert.equal(podeVerPasta(privada, 3), false);
+  assert.equal(podeVerPasta({ todos: true, criadorId: 1, membros: [] }, 3), true);
+  assert.equal(podeAdministrar(privada, 2), false);
+  assert.equal(podeAdministrar({ criadorId: null }, 9), true);
+});
+
+test("relatórios: agrupa por intervalo e conversão sem base é null", () => {
+  const fim = new Date("2026-12-01T12:00:00Z");
+  const d = (s) => new Date(s);
+  // 3 intervalos de 7 dias: [nov 10-17), [nov 17-24), [nov 24-dez 1]
+  assert.deepEqual(agrupar([d("2026-12-01T10:00:00Z"), d("2026-11-25T12:00:00Z"), d("2026-11-20T12:00:00Z"), d("2026-01-01")], fim, 7, 3), [0, 1, 2]);
+  assert.equal(conversao(1, 0), null);
+  assert.equal(conversao(1, 3), 33);
+});
+
+import { erroSenha, forcaSenha } from "./senha.ts";
+
+test("senha: força pelas regras cumpridas e o servidor exige todas", () => {
+  assert.equal(forcaSenha("abc").forca, "fraca"); // só minúscula
+  assert.equal(forcaSenha("abcdefgh1").forca, "media"); // tamanho, minúscula, número
+  assert.equal(forcaSenha("Abcdefg1!").forca, "forte");
+  assert.deepEqual(forcaSenha("Ábcdefg1").faltam, ["Um símbolo (ex.: ! @ # ?)"]); // acento conta como maiúscula
+  assert.match(erroSenha("abcdefgh") ?? "", /maiúscula.*número.*símbolo/);
+  assert.equal(erroSenha("Abcdefg1!"), undefined);
+  assert.ok(erroSenha("Aa1!" + "x".repeat(80))); // limite do bcrypt
+});

@@ -1,54 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, BellOff, Clock, FolderHeart, GitCompareArrows, House, Search, Sparkles } from "lucide-react";
+import { Bell, BellOff, Search } from "lucide-react";
 import { marcarNotificacoesVistas } from "@/app/actions/filtros";
 import { abrirBusca } from "./Spotlight";
-
-// [destino, nome, ícone, outros caminhos que também acendem o item]
-const links = [
-  ["/painel", "Início", House, ["/busca", "/candidato"]],
-  ["/favoritos", "Favoritos", FolderHeart, []],
-  ["/comparacoes", "Comparações", GitCompareArrows, ["/comparar"]],
-  ["/semelhantes", "Semelhantes", Sparkles, []],
-  ["/historico", "Histórico", Clock, []],
-] as const;
-
-/** Barra inferior no celular, barra lateral no desktop; o destaque desliza até a página atual. */
-export default function NavApp() {
-  const caminho = usePathname();
-  return (
-    <ul className="grid grid-cols-5 gap-0.5 px-1 py-1.5 text-[11px] font-medium tracking-tight md:flex md:tracking-normal md:flex-col md:gap-1 md:p-0 md:text-sm">
-      {links.map(([href, nome, Icone, extras]) => {
-        const ativo = [href, ...extras].some((c) => caminho.startsWith(c));
-        return (
-          <li key={href} className="relative min-w-0">
-            {ativo && (
-              <motion.span
-                layoutId="nav-ativo"
-                className="absolute inset-0 rounded-xl bg-primary-soft"
-                transition={{ type: "spring", stiffness: 400, damping: 32 }}
-              />
-            )}
-            <Link
-              href={href}
-              aria-current={ativo ? "page" : undefined}
-              className={`relative flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-xl px-0 transition-colors md:min-h-0 md:flex-row md:justify-start md:gap-3 md:px-3 md:py-2.5 ${
-                ativo ? "text-primary" : "text-muted hover:text-foreground"
-              }`}
-            >
-              <Icone size={18} className="shrink-0" />
-              <span className="max-w-full truncate">{nome}</span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 export function BotaoBuscar() {
   return (
@@ -113,7 +70,7 @@ export function Sino({ avisos }: { avisos: Aviso[] }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 6 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="flutuante absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden md:bottom-0 md:left-full md:right-auto md:top-auto md:ml-3 md:mt-0 md:origin-bottom-left"
+            className="flutuante absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden"
           >
             <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
               <p className="text-sm font-semibold">Notificações</p>

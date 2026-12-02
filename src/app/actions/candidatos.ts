@@ -4,24 +4,55 @@ import { refresh } from "next/cache";
 import { db } from "@/lib/db";
 import { LOGIN_VALIDO } from "@/lib/github";
 import { empresaAtual } from "@/lib/session";
+import { podeVerPasta } from "@/lib/visibilidade";
 import type { Estado } from "./auth";
 
-/** Liga/desliga o favorito. Limite -1 = ilimitado. Devolve a mensagem de erro, se houver. */
-export async function alternarFavorito(login: string): Promise<string | undefined> {
+export type PortfolioDoCandidato = { id: number; nome: string; pasta: string };
+export type RespostaFavorito = {
+  erro?: string;
+  // Preenchido quando o candidato está em portfólios: o navegador pergunta antes de remover.
+  emPortfolios?: { portfolios: PortfolioDoCandidato[]; restritos: number };
+};
+
+/**
+ * Liga/desliga o favorito. Limite -1 = ilimitado.
+ * Ao remover quem está em portfólios que o recrutador vê, sem `modo`, não remove: devolve a lista para perguntar.
+ * "tudo" tira também desses portfólios; portfólios de pastas que ele não vê ficam como estão.
+ */
+export async function alternarFavorito(login: string, modo?: "so_favoritos" | "tudo"): Promise<RespostaFavorito> {
   const empresa = await empresaAtual();
-  if (!LOGIN_VALIDO.test(login)) return "Usuário inválido.";
+  if (!LOGIN_VALIDO.test(login)) return { erro: "Usuário inválido." };
   const chave = { empresaId_githubLogin: { empresaId: empresa.id, githubLogin: login } };
 
   if (await db.favorito.findUnique({ where: chave })) {
-    await db.favorito.delete({ where: chave });
+    const em = await db.portfolioCandidato.findMany({
+      where: { githubLogin: login, portfolio: { pasta: { empresaId: empresa.id } } },
+      include: { portfolio: { include: { pasta: { include: { membros: true } } } } },
+    });
+    const visiveis = em.filter((c) => podeVerPasta(c.portfolio.pasta, empresa.recrutador.id));
+    if (visiveis.length && !modo) {
+      return {
+        emPortfolios: {
+          portfolios: visiveis.map((c) => ({ id: c.portfolioId, nome: c.portfolio.nome, pasta: c.portfolio.pasta.nome })),
+          restritos: em.length - visiveis.length,
+        },
+      };
+    }
+    await db.$transaction([
+      ...(modo === "tudo"
+        ? [db.portfolioCandidato.deleteMany({ where: { githubLogin: login, portfolioId: { in: visiveis.map((c) => c.portfolioId) } } })]
+        : []),
+      db.favorito.delete({ where: chave }),
+    ]);
   } else {
     const limite = empresa.plano.limiteFavoritos;
     if (limite >= 0 && (await db.favorito.count({ where: { empresaId: empresa.id } })) >= limite) {
-      return `Limite de ${limite} favoritos do seu plano atingido.`;
+      return { erro: `Limite de ${limite} favoritos do seu plano atingido.` };
     }
     await db.favorito.create({ data: { empresaId: empresa.id, githubLogin: login, recrutadorId: empresa.recrutador.id } });
   }
   refresh();
+  return {};
 }
 
 export async function salvarAvaliacao(login: string, _: Estado, f: FormData): Promise<Estado> {

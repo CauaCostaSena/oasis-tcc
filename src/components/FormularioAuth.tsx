@@ -5,10 +5,12 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import type { Estado } from "@/app/actions/auth";
+import { erroSenha } from "@/lib/senha";
 import BotaoTema from "./BotaoTema";
 import Logo from "./Logo";
+import MedidorSenha from "./MedidorSenha";
 
-type Campo = { name: string; label: string; type?: string; autoComplete?: string; placeholder?: string };
+type Campo = { name: string; label: string; type?: string; autoComplete?: string; placeholder?: string; medidor?: boolean };
 
 const ID_ERRO = "erro-auth";
 
@@ -43,19 +45,42 @@ function CampoTexto({ c, valor, comErro }: { c: Campo; valor?: string; comErro: 
   const senha = c.type === "password";
   const cnpj = c.name === "cnpj";
   const [visivel, setVisivel] = useState(false);
-  return (
+  const [texto, setTexto] = useState("");
+  const campo = useRef<HTMLInputElement>(null);
+  const idMedidor = `medidor-${c.name}`;
+  // O React limpa o formulário depois da ação; o medidor zera junto.
+  useEffect(() => {
+    const f = campo.current?.form;
+    if (!c.medidor || !f) return;
+    const zerar = () => setTexto("");
+    f.addEventListener("reset", zerar);
+    return () => f.removeEventListener("reset", zerar);
+  }, [c.medidor]);
+  const descricao = [c.medidor && idMedidor, comErro && ID_ERRO].filter(Boolean).join(" ") || undefined;
+  const rotulo = (
     <label className="block text-sm font-medium">
       {c.label} <span aria-hidden className="text-danger">*</span>
       <span className="relative mt-1.5 block">
         <input
+          ref={campo}
           name={c.name}
           type={senha && visivel ? "text" : (c.type ?? "text")}
           autoComplete={c.autoComplete}
           placeholder={c.placeholder}
           defaultValue={valor}
           inputMode={cnpj ? "numeric" : undefined}
-          onChange={cnpj ? (e) => aplicarMascara(e.currentTarget) : undefined}
-          aria-describedby={comErro ? ID_ERRO : undefined}
+          onChange={
+            cnpj
+              ? (e) => aplicarMascara(e.currentTarget)
+              : c.medidor
+                ? (e) => {
+                    setTexto(e.currentTarget.value);
+                    // O navegador barra o envio enquanto faltar regra; o servidor confere de novo.
+                    e.currentTarget.setCustomValidity(erroSenha(e.currentTarget.value) ?? "");
+                  }
+                : undefined
+          }
+          aria-describedby={descricao}
           required
           className={`field !min-h-11 font-normal ${senha ? "pr-12" : ""}`}
         />
@@ -72,6 +97,15 @@ function CampoTexto({ c, valor, comErro }: { c: Campo; valor?: string; comErro: 
         )}
       </span>
     </label>
+  );
+  // Fora do <label>, senão as regras entram no nome do campo para leitores de tela.
+  return c.medidor ? (
+    <div>
+      {rotulo}
+      <MedidorSenha senha={texto} id={idMedidor} />
+    </div>
+  ) : (
+    rotulo
   );
 }
 

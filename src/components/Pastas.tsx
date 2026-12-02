@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, FolderInput, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, FolderInput, Lock, MoreHorizontal, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
-import { criarPasta, excluirPasta, moverFavorito, renomearPasta } from "@/app/actions/pastas";
+import { compartilharPasta, criarPasta, excluirPasta, moverFavorito, renomearPasta, type Compartilhar } from "@/app/actions/pastas";
 
 // Cores do fundo de cada pasta, escolhidas pelo id para ficarem estáveis.
 const CORES = [
@@ -23,6 +23,7 @@ export function PastaVisual({
   papeis,
   cor = 0,
   aberta,
+  acesso,
   children,
 }: {
   nome: React.ReactNode;
@@ -30,6 +31,7 @@ export function PastaVisual({
   papeis: string[]; // até 3 logins mostrados como folhas
   cor?: number;
   aberta?: boolean;
+  acesso?: string; // "Só você", "Compartilhada com 2"; vazio = todos da empresa
   children?: React.ReactNode; // link e botões, por cima do desenho
 }) {
   const [c1, c2, c3] = CORES[cor % CORES.length];
@@ -50,8 +52,15 @@ export function PastaVisual({
       ))}
       <div className="pasta-frente">
         <div className={`truncate font-semibold ${children ? "pr-12" : ""}`}>{nome}</div>
-        <p className="font-mono text-xs text-muted">
-          {total} {total === 1 ? "candidato" : "candidatos"}
+        <p className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-muted">
+          <span className="shrink-0">
+            {total} {total === 1 ? "candidato" : "candidatos"}
+          </span>
+          {acesso && (
+            <span className={`flex min-w-0 items-center gap-1 ${children ? "pr-12" : ""}`}>
+              · <Lock size={11} className="shrink-0" aria-hidden /> <span className="truncate">{acesso}</span>
+            </span>
+          )}
         </p>
       </div>
       {children}
@@ -59,12 +68,115 @@ export function PastaVisual({
   );
 }
 
-type P = { id: number; nome: string; total: number; papeis: string[] };
+type Recrutador = { id: number; nome: string };
+type P = { id: number; nome: string; total: number; papeis: string[]; todos: boolean; membros: number[]; admin: boolean; acesso: string };
 
-/** Pasta real: clicar abre; o menu "..." renomeia ou exclui. */
-export function Pasta({ p, aberta }: { p: P; aberta: boolean }) {
+/** "Todos da empresa", "Só eu" ou recrutadores escolhidos. Sem "name": quem usa lê o valor por onChange. */
+export function EscolhaCompartilhar({
+  recrutadores,
+  inicial,
+  onChange,
+}: {
+  recrutadores: Recrutador[]; // os outros recrutadores (sem quem está usando)
+  inicial: Compartilhar;
+  onChange: (c: Compartilhar) => void;
+}) {
+  const [modo, setModo] = useState<"todos" | "eu" | "escolher">(inicial.todos ? "todos" : inicial.membros.length ? "escolher" : "eu");
+  const [membros, setMembros] = useState(inicial.membros);
+  const avisar = (m: typeof modo, ids: number[]) => onChange({ todos: m === "todos", membros: m === "escolher" ? ids : [] });
+  const opcoes = [
+    ["todos", "Todos da empresa"],
+    ["eu", "Só eu"],
+    ["escolher", "Escolher recrutadores"],
+  ] as const;
+
+  return (
+    <fieldset className="space-y-2 text-sm">
+      <legend className="rotulo mb-1">Quem vê esta pasta</legend>
+      <div className="flex flex-wrap gap-2">
+        {opcoes.map(([v, rotulo]) => (
+          <label key={v} className="chip-opcao has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary">
+            <input
+              type="radio"
+              className="sr-only"
+              checked={modo === v}
+              disabled={v === "escolher" && recrutadores.length === 0}
+              onChange={() => {
+                setModo(v);
+                avisar(v, membros);
+              }}
+            />
+            {rotulo}
+          </label>
+        ))}
+      </div>
+      {modo === "escolher" && (
+        <ul className="grid gap-1 pt-1 sm:grid-cols-2">
+          {recrutadores.map((r) => (
+            <li key={r.id}>
+              <label className="flex min-h-9 cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--primary)]"
+                  checked={membros.includes(r.id)}
+                  onChange={(e) => {
+                    const ids = e.target.checked ? [...membros, r.id] : membros.filter((x) => x !== r.id);
+                    setMembros(ids);
+                    avisar("escolher", ids);
+                  }}
+                />
+                {r.nome}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
+  );
+}
+
+/** Pop-up de compartilhamento de uma pasta (só para quem administra). */
+function DialogoCompartilhar({ p, recrutadores, aoFechar }: { p: P; recrutadores: Recrutador[]; aoFechar: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [c, setC] = useState<Compartilhar>({ todos: p.todos, membros: p.membros });
+  const [pendente, iniciar] = useTransition();
+  useEffect(() => ref.current?.showModal(), []);
+  return (
+    <dialog ref={ref} className="popup" aria-label={`Compartilhar a pasta ${p.nome}`} onClose={aoFechar}>
+      <div className="space-y-4 p-6">
+        <h2 className="text-lg font-bold">Compartilhar “{p.nome}”</h2>
+        <EscolhaCompartilhar recrutadores={recrutadores} inicial={c} onChange={setC} />
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => ref.current?.close()} className="btn btn-ghost">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            disabled={pendente}
+            onClick={() =>
+              iniciar(async () => {
+                const erro = await compartilharPasta(p.id, c);
+                if (erro) return void toast.error(erro);
+                toast.success("Compartilhamento atualizado.");
+                ref.current?.close();
+              })
+            }
+            className="btn btn-primary"
+          >
+            {pendente ? "Salvando..." : "Salvar"}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/** Pasta real: clicar abre; o menu "..." renomeia, compartilha ou exclui (só quem administra). */
+export function Pasta({ p, aberta, recrutadores }: { p: P; aberta: boolean; recrutadores: Recrutador[] }) {
   const [menu, setMenu] = useState(false);
   const [editando, setEditando] = useState(false);
+  const [compartilhando, setCompartilhando] = useState(false);
+  const [confirmar, setConfirmar] = useState(false);
   const [pendente, iniciar] = useTransition();
   const raiz = useRef<HTMLDivElement>(null);
 
@@ -94,6 +206,7 @@ export function Pasta({ p, aberta }: { p: P; aberta: boolean }) {
       cor={p.id}
       total={p.total}
       papeis={p.papeis}
+      acesso={p.acesso}
       aberta={aberta || menu}
       nome={
         editando ? (
@@ -124,9 +237,13 @@ export function Pasta({ p, aberta }: { p: P; aberta: boolean }) {
           aria-label={`Abrir pasta ${p.nome}`}
         />
       )}
-      <div ref={raiz} className="absolute bottom-3 right-3 z-20">
+      {compartilhando && <DialogoCompartilhar p={p} recrutadores={recrutadores} aoFechar={() => setCompartilhando(false)} />}
+      {p.admin && <div ref={raiz} className="absolute bottom-3 right-3 z-20">
         <button
-          onClick={() => setMenu((m) => !m)}
+          onClick={() => {
+            setMenu((m) => !m);
+            setConfirmar(false);
+          }}
           disabled={pendente}
           aria-label={`Opções da pasta ${p.nome}`}
           aria-expanded={menu}
@@ -156,62 +273,85 @@ export function Pasta({ p, aberta }: { p: P; aberta: boolean }) {
               <button
                 onClick={() => {
                   setMenu(false);
-                  executar(() => excluirPasta(p.id), "Pasta excluída. Os favoritos foram mantidos.");
+                  setCompartilhando(true);
                 }}
-                className="flex min-h-10 w-full items-center gap-2 rounded-[var(--r-controle)] px-3 text-danger hover:bg-danger-soft"
+                className="flex min-h-10 w-full items-center gap-2 rounded-[var(--r-controle)] px-3 hover:bg-primary-soft"
               >
-                <Trash2 size={14} /> Excluir pasta
+                <UserPlus size={14} /> Compartilhar
+              </button>
+              {/* Mesmo padrão da comparação: o 1º clique pede confirmação no próprio botão. */}
+              <button
+                onClick={() => {
+                  if (!confirmar) return setConfirmar(true);
+                  setMenu(false);
+                  executar(() => excluirPasta(p.id), "Pasta excluída com os portfólios dela. Os favoritos foram mantidos.");
+                }}
+                onBlur={() => setConfirmar(false)}
+                className={`flex min-h-10 w-full items-center gap-2 rounded-[var(--r-controle)] px-3 text-danger hover:bg-danger-soft ${confirmar ? "bg-danger-soft" : ""}`}
+              >
+                <Trash2 size={14} /> {confirmar ? "Confirmar (apaga os portfólios)" : "Excluir pasta"}
               </button>
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </div>}
     </PastaVisual>
   );
 }
 
-/** Bloco tracejado que vira um campo para criar a pasta. */
-export function NovaPasta() {
-  const [aberto, setAberto] = useState(false);
+/** Bloco tracejado que abre o pop-up de criar pasta (nome + quem vê). */
+export function NovaPasta({ recrutadores }: { recrutadores: Recrutador[] }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [c, setC] = useState<Compartilhar>({ todos: true, membros: [] });
+  const [chave, setChave] = useState(0); // remonta o formulário limpo a cada abertura
   const [pendente, iniciar] = useTransition();
 
   return (
     <div className="pasta flex items-center justify-center rounded-3xl border-2 border-dashed border-border transition-colors hover:border-primary">
-      {aberto ? (
+      <button
+        onClick={() => {
+          setC({ todos: true, membros: [] });
+          setChave((k) => k + 1);
+          ref.current?.showModal();
+        }}
+        className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-3xl text-sm font-semibold text-muted hover:text-primary"
+      >
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+          <Plus size={20} />
+        </span>
+        Nova pasta
+      </button>
+      <dialog ref={ref} className="popup" aria-label="Nova pasta">
         <form
-          className="w-full space-y-2 px-5"
+          key={chave}
+          className="space-y-4 p-6"
           onSubmit={(e) => {
             e.preventDefault();
             const nome = String(new FormData(e.currentTarget).get("nome"));
             iniciar(async () => {
-              const erro = await criarPasta(nome);
+              const erro = await criarPasta(nome, c);
               if (erro) return void toast.error(erro);
               toast.success(`Pasta "${nome.trim()}" criada.`);
-              setAberto(false);
+              ref.current?.close();
             });
           }}
         >
-          <input name="nome" maxLength={40} autoFocus required placeholder="Nome da pasta" aria-label="Nome da nova pasta" className="field" />
-          <div className="flex gap-2">
-            <button disabled={pendente} className="btn btn-primary flex-1">
-              {pendente ? "Criando..." : "Criar"}
-            </button>
-            <button type="button" onClick={() => setAberto(false)} className="btn btn-outline">
+          <h2 className="text-lg font-bold">Nova pasta</h2>
+          <label className="block">
+            <span className="rotulo">Nome</span>
+            <input name="nome" maxLength={40} autoFocus required placeholder="Ex.: Candidatos Python" className="field mt-1" />
+          </label>
+          <EscolhaCompartilhar recrutadores={recrutadores} inicial={c} onChange={setC} />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => ref.current?.close()} className="btn btn-ghost">
               Cancelar
+            </button>
+            <button disabled={pendente} className="btn btn-primary">
+              {pendente ? "Criando..." : "Criar pasta"}
             </button>
           </div>
         </form>
-      ) : (
-        <button
-          onClick={() => setAberto(true)}
-          className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-3xl text-sm font-semibold text-muted hover:text-primary"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-            <Plus size={20} />
-          </span>
-          Nova pasta
-        </button>
-      )}
+      </dialog>
     </div>
   );
 }
@@ -227,6 +367,14 @@ export function MoverPasta({
   pastas: { id: number; nome: string }[];
 }) {
   const [pendente, iniciar] = useTransition();
+  // Está numa pasta que este recrutador não vê: não deixa tirar de lá.
+  if (pastaId !== null && !pastas.some((p) => p.id === pastaId)) {
+    return (
+      <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted">
+        <Lock size={16} className="shrink-0" /> Numa pasta restrita
+      </p>
+    );
+  }
   return (
     <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted">
       <FolderInput size={16} className="shrink-0" />

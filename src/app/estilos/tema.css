@@ -1,0 +1,77 @@
+/* Botão de tema: céu de dia (sol + nuvens) no claro, céu de noite (lua + estrelas) no escuro.
+   Base: componente "sky toggle" pedido pelo usuário, sem styled-components. O estado vem de data-tema no <html>
+   (não de um checkbox), então servidor e navegador desenham igual. Curvas sem quique (DESIGN.md). */
+
+.tema-botao {
+  --toggle-size: 9px;
+  --tb-w: 5.625em; --tb-h: 2.5em; --tb-circulo: 3.375em; --tb-astro: 2.125em;
+  --tb-offset: calc((var(--tb-circulo) - var(--tb-h)) / 2 * -1);
+  --tb-t: 200ms var(--ease-out);
+  font-size: var(--toggle-size); display: inline-flex; align-items: center; justify-content: center;
+  min-height: 2.5rem; min-width: 2.5rem; padding: 0 0.25rem; border-radius: var(--r-controle); cursor: pointer;
+}
+.tema-botao:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tema-botao * { box-sizing: border-box; margin: 0; padding: 0; }
+
+.tb-ceu {
+  position: relative; overflow: hidden; width: var(--tb-w); height: var(--tb-h); border-radius: 6.25em;
+  background: #1d1f2c; transition: background-color var(--tb-t);
+  box-shadow: 0 -0.062em 0.062em rgb(0 0 0 / 0.25), 0 0.062em 0.125em rgb(255 255 255 / 0.3);
+}
+.tb-ceu::before {
+  content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0.05em 0.187em rgb(0 0 0 / 0.25);
+}
+.tb-circulo {
+  position: absolute; top: var(--tb-offset); display: flex; width: var(--tb-circulo); height: var(--tb-circulo); border-radius: 9999px;
+  pointer-events: none; background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 3.375em rgb(255 255 255 / 0.1), 0 0 0 0.625em rgb(255 255 255 / 0.1), 0 0 0 1.25em rgb(255 255 255 / 0.1);
+  /* escuro: à direita */
+  left: calc(100% - var(--tb-offset) - var(--tb-circulo));
+  transition: left var(--tb-t);
+}
+.tb-astro {
+  position: relative; z-index: 2; overflow: hidden; width: var(--tb-astro); height: var(--tb-astro); margin: auto; border-radius: 9999px;
+  background: #ecca2f;
+  box-shadow: inset 0.062em 0.062em 0.062em rgb(254 255 239 / 0.61), inset 0 -0.062em 0.062em #a1872a;
+}
+.tb-lua {
+  display: block; position: relative; width: 100%; height: 100%; border-radius: inherit; background: #c4c9d1;
+  box-shadow: inset 0.062em 0.062em 0.062em rgb(254 255 239 / 0.61), inset 0 -0.062em 0.062em #969696;
+  transform: translateX(0); transition: transform var(--tb-t);
+}
+.tb-cratera { position: absolute; border-radius: 9999px; background: #959db1; box-shadow: inset 0 0.0312em 0.062em rgb(0 0 0 / 0.25); }
+.tb-cratera:nth-child(1) { top: 0.75em; left: 0.312em; width: 0.75em; height: 0.75em; }
+.tb-cratera:nth-child(2) { top: 0.937em; left: 1.375em; width: 0.375em; height: 0.375em; }
+.tb-cratera:nth-child(3) { top: 0.312em; left: 0.812em; width: 0.25em; height: 0.25em; }
+.tb-nuvens {
+  position: absolute; left: 0.312em; width: 1.25em; height: 1.25em; border-radius: 9999px; background: #f3fdff;
+  bottom: -4.062em; /* escuro: escondidas */
+  transition: bottom var(--tb-t);
+  box-shadow: 0.937em 0.312em #f3fdff, -0.312em -0.312em #aacadf, 1.437em 0.375em #f3fdff, 0.5em -0.125em #aacadf,
+    2.187em 0 #f3fdff, 1.25em -0.062em #aacadf, 2.937em 0.312em #f3fdff, 2em -0.312em #aacadf, 3.625em -0.062em #f3fdff,
+    2.625em 0 #aacadf, 4.5em -0.312em #f3fdff, 3.375em -0.437em #aacadf, 4.625em -1.75em 0 0.437em #f3fdff,
+    4em -0.625em #aacadf, 4.125em -2.125em 0 0.437em #aacadf;
+}
+.tb-estrelas {
+  position: absolute; left: 0.312em; width: 2.75em; color: #fff;
+  top: 50%; transform: translateY(-50%); /* escuro: visíveis */
+  transition: top var(--tb-t), transform var(--tb-t);
+}
+.tb-estrelas svg { width: 100%; height: auto; }
+
+/* Claro: dia. */
+:root[data-tema="claro"] .tb-ceu { background: #3d7eae; }
+:root[data-tema="claro"] .tb-circulo { left: var(--tb-offset); }
+:root[data-tema="claro"] .tb-lua { transform: translateX(100%); }
+:root[data-tema="claro"] .tb-nuvens { bottom: -0.625em; }
+:root[data-tema="claro"] .tb-estrelas { top: -100%; transform: none; }
+
+/* Troca de tema seca: durante um quadro nada do site anima (só o próprio botão). */
+:root[data-trocando-tema] *:not(.tema-botao, .tema-botao *),
+:root[data-trocando-tema] *::before,
+:root[data-trocando-tema] *::after { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-ceu, .tb-circulo, .tb-lua, .tb-nuvens, .tb-estrelas { transition: none; }
+}

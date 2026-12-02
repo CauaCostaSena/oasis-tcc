@@ -15,7 +15,7 @@ export default function Cadastro() {
         { name: "nome", label: "Nome da empresa", autoComplete: "organization" },
         { name: "cnpj", label: "CNPJ", placeholder: "00.000.000/0000-00" },
         { name: "email", label: "E-mail", type: "email", autoComplete: "email" },
-        { name: "senha", label: "Senha (mínimo 8 caracteres)", type: "password", autoComplete: "new-password" },
+        { name: "senha", label: "Senha", type: "password", autoComplete: "new-password", medidor: true },
       ]}
       rodape={{ texto: "Já tem conta?", link: "Entrar", href: "/login" }}
     />

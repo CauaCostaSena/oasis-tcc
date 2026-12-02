@@ -7,7 +7,7 @@ Referência do visual do site, atualizada depois do polimento de 20/11/2026 e da
 - Produto para recrutadores de empresas: a maior parte é tela de trabalho (busca, análise, comparação). Clareza e consistência valem mais que efeito.
 - Tema **escuro por padrão** e tema **claro**, os dois em verde-água. O tema fica em `data-tema="claro"` no `<html>`, salvo no `localStorage` e aplicado antes da primeira pintura (script em `src/app/layout.tsx`).
 - Site todo em português.
-- A landing é a única tela "de vitrine" (hero com card 3D, fluxo de 4 passos, planos). O app é sóbrio.
+- A landing é a única tela "de vitrine". **Desde 02/12/2026 ela é só a abertura animada** (`components/ui/cold-email-crowd-hero.tsx`, componente pedido pelo usuário): multidão (Open Peeps CC0, em `public/landing/pessoas`), sinal do GitHub sobre uma pessoa, contato voando e resposta voltando. Visual **sempre claro, igual ao original** (Inter, Source Serif 4, JetBrains Mono via next/font em `page.tsx`; CSS próprio com prefixo `.rch`), não segue o tema do site. Menu: Planos e benefícios (janela com `components/Planos` dentro de `.tema-claro`), Entrar, Cadastrar. No celular as alturas do farol e da multidão vêm de `--by`/`--top`. O app continua sóbrio.
 
 ## Fontes
 
@@ -81,11 +81,17 @@ A tabela de linguagens usa uma cor só (`--primary` misturado a `--surface-2`, n
 | `.barra` | barra de progresso do plano (enche ao abrir) |
 | `.esqueleto` | carregamento (`Carregando.tsx`) |
 | `.entra` | entrada com fade + 14px |
-| `.tilt` / `.tilt-in` / `.tilt-brilho` | card 3D, **só na landing** (removido dos resultados a pedido) |
 | `.pasta*` | pastas de favoritos que abrem no hover/foco |
 | `.titulo-gigante` | título enorme da landing, cor sólida |
 | `kbd.tecla` | atalho de teclado (sem `display` próprio, para `hidden` funcionar) |
 | `.tema-claro-so` / `.tema-escuro-so` | mostrar algo só num tema |
+| `.tema-botao` (`estilos/tema.css`) | botão de tema "céu": sol e nuvens no claro, lua e estrelas no escuro; estado vem de `data-tema`. A troca de tema é seca (`data-trocando-tema` desliga as transições do site por um quadro) |
+| `.portfolio-capa` (`estilos/portfolio.css`) | capa de vidro fosco do portfólio na cor escolhida, com folhas atrás e clipe; **parada e sem brilho** (pedido) |
+| `.cor-opcao` | bolinha de cor para escolher a cor do portfólio |
+| `.dock*` (`estilos/dock.css`) | dock de navegação; tokens próprios `--dock-*` para não mudar as curvas do site |
+| `.medidor-senha` (`estilos/config.css`, `MedidorSenha.tsx`) | 5 barrinhas (fraca vermelho, média âmbar, forte primária) + regras que faltam: cinza antes de digitar, vermelho com X depois; a regra cumprida some. Regras em `lib/senha.ts` (servidor usa as mesmas) |
+| `.avatar` (`estilos/config.css`, `Avatar.tsx`) | foto do recrutador (rota `/api/recrutadores/[id]/foto`) ou a inicial sobre a primária; redonda |
+| `.opcao-tema` | rádio em forma de card (Configurações → Aparência) |
 
 Toasts (Sonner) seguem o tema: canto inferior direito, botão de fechar, ícone na cor primária (erro em vermelho).
 
@@ -93,21 +99,22 @@ Toasts (Sonner) seguem o tema: canto inferior direito, botão de fechar, ícone 
 
 Importados em `globals.css` depois do Tailwind.
 
-- `landing.css`: entrada do hero (`.hero-texto`, `.hero-card`).
 - `acesso.css`: login/cadastro/perfis (`.girando` spinner, `.pin-campo`, `.perfil-avatar`).
 - `app.css`: casca do app (`.casca-barra` com blur só no desktop, `.card.spot` da busca, `.sugestao`, `.chip-opcao`, `kbd.tecla`).
 - `analise.css`: candidato, favoritos, comparações (`.an-capa`, `.an-numeros`, `.an-linha`, `.an-acao` barra fixa de comparar, `.an-radar-serie`/`.an-barra` gráficos que se desenham, `.an-modelo`, `.an-estrela`).
 
 ## Ícones
 
-Só **lucide-react**. Nada de caracteres no lugar de ícone (✳, ↑, ★). Tamanhos: 16 em botões e listas, 18 em atalhos e navegação, 12–14 em chips e metadados, 32 em estados vazios. Repositórios = `BookMarked`.
+Só **lucide-react** (exceção: os ícones 3D do dock, SVG próprios em `Dock.tsx`). Nada de caracteres no lugar de ícone (✳, ↑, ★). Tamanhos: 16 em botões e listas, 18 em atalhos e navegação, 12–14 em chips e metadados, 32 em estados vazios. Repositórios = `BookMarked`.
 
 ## Layout das telas
 
 - `<main className="mx-auto w-full max-w-6xl px-6 py-10">` em todas as páginas do app.
 - Título: `h1` `text-3xl sm:text-4xl font-bold` + `.subtitulo` logo abaixo. **Sem etiqueta em cima do título.**
 - Grades de cards: `grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3` (o `grid-cols-1` evita vazar 3px no celular).
-- Desktop: barra lateral esquerda fixa (`md:pl-60`). Celular (< 768px): barra inferior fixa com os 5 itens (`pb-20 md:pb-0`). A barra de comparar (`.an-acao`) fica 60px acima no celular.
+- **Navegação (desde 01/12/2026):** barra do topo horizontal (logo, busca, avatar que leva às Configurações, sino, tema, trocar perfil, sair) e um **dock** fixo embaixo, centralizado, com 8 ícones 3D: Início, Favoritos, Comparações, Semelhantes, Histórico, Equipe (três pessoas), Relatórios (folha com gráfico), Configurações (controles deslizantes) (`components/Dock.tsx`, `estilos/dock.css`). Ícones crescem perto do mouse com mola amortecida (exceção pedida à regra "sem mola"; sem quique ao clicar). Não há nome flutuando no hover: só a página atual mostra o nome, fixo embaixo do ícone (`.dock-nome`). Ícone novo segue o molde `SquircleShell` e anima só transform/opacity no hover. No escuro a prateleira é vidro escuro quase opaco (tokens `--surface`/`--surface-2`); no claro, a variante verde-clara. O tamanho do ícone no celular sai de `tamanhoPara` (cabe os 8 em 375px, ~35px).
+- O conteúdo reserva `--dock-altura` embaixo (`pb-[var(--dock-altura)]`). A barra de comparar (`.an-acao`) e os toasts ficam acima do dock.
+- O dock é renderizado fora do `<header>`: o `backdrop-filter` do header prenderia o `position: fixed`.
 - Busca Spotlight fixa no Início e em `/busca`; `Ctrl+K` abre em qualquer página (via `createPortal`, porque `backdrop-filter` prende `position: fixed`). No celular o atalho aparece como "o botão Buscar no topo".
 - Card de candidato: o card inteiro é um link (link esticado), sem botão "Ver perfil". Favoritar fica por cima.
 - Listas (comparações, atalhos, histórico) em vez de grades de cards iguais.
@@ -140,9 +147,14 @@ Só **lucide-react**. Nada de caracteres no lugar de ícone (✳, ↑, ★). Tam
 |---|---|
 | Tokens e componentes base | `src/app/globals.css` |
 | Fontes, tema, toasts | `src/app/layout.tsx` |
-| Landing | `src/app/page.tsx`, `components/Planos.tsx`, `components/Tilt.tsx` |
+| Landing | `src/app/page.tsx`, `components/ui/cold-email-crowd-hero.tsx`, `components/Planos.tsx` (as seções antigas, o card 3D, `landing.css`, `Tilt` e `BarraRolagem` foram apagados em 02/12/2026) |
 | Acesso | `components/FormularioAuth.tsx`, `components/SelecaoPerfil.tsx`, `app/perfis/page.tsx` |
-| Casca do app | `app/(app)/layout.tsx`, `components/NavApp.tsx`, `components/Spotlight.tsx` |
+| Casca do app | `app/(app)/layout.tsx`, `components/Dock.tsx`, `components/NavApp.tsx` (busca e sino), `components/Spotlight.tsx`, `components/BotaoTema.tsx` |
+| Portfólios e contatos | `app/(app)/portfolios/[id]`, `components/Portfolio.tsx`, `app/actions/portfolios.ts` |
+| Atividade e comparação manual | `components/Atividade.tsx`, `components/ComparacaoManual.tsx` (na página `comparar`) |
+| Relatórios | `app/(app)/relatorios` (gráficos em SVG, cores `--serie-1..4` fixas por série) |
+| Equipe | `app/(app)/equipe` (colegas, pastas deles, quem salvou, buscas e contatos) |
+| Configurações | `app/(app)/configuracoes` + `components/Configuracoes.tsx`; tema claro/escuro/sistema em `lib/tema.ts` |
 | Resultados | `components/CardCandidato.tsx`, `components/Carregando.tsx`, `app/(app)/busca`, `painel`, `historico`, `semelhantes` |
 | Análise | `app/(app)/candidato/[login]`, `favoritos` (`components/Pastas.tsx`), `comparar`, `comparacoes`, `components/ComparacaoView.tsx`, `components/Comparacoes.tsx`, `components/FormAvaliacao.tsx` |
 
@@ -152,7 +164,7 @@ Só **lucide-react**. Nada de caracteres no lugar de ícone (✳, ↑, ★). Tam
 - **Máscara do CNPJ:** o cursor fica no lugar ao digitar ou apagar no meio do número (`aplicarMascara` em `FormularioAuth.tsx`).
 - **Tema claro a 375px:** landing, login, cadastro, perfis e todas as páginas internas, sem vazamento lateral. Corrigido:
   - rótulos "Comparações" e "Semelhantes" cortados na barra de baixo (`tracking-tight` no celular);
-  - pastas da landing: em tela de toque já aparecem abertas (`.pastas-demo`, em `landing.css`), e a dica "Passe o mouse" só aparece onde há mouse (`[@media(hover:hover)]`);
+  - pastas da landing antiga (removida em 02/12/2026): em tela de toque já apareciam abertas, e a dica "Passe o mouse" só aparecia onde há mouse;
   - o nome da pasta não reserva mais espaço para o botão "…" quando ele não existe (`PastaVisual`).
 - **Ctrl+K:** a saída agora é um fade de 160 ms, sem mola; some em cerca de 0,35 s depois do Esc. A entrada continua como antes.
 - **Tabelas da comparação:** no celular rolam dentro do próprio card (de propósito).

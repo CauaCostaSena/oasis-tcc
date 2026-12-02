@@ -45,9 +45,15 @@ export default function CardCandidato({
           </div>
         </div>
 
-        {(similar || aviso || p.disponivel) && (
+        {(similar || aviso || p.disponivel || p.empresa) && (
           <div className="flex flex-wrap items-center gap-2">
             {similar && <span className="chip display text-sm">{similar.pct}% semelhante</span>}
+            {/* Só aparece quando o próprio perfil do GitHub informa a empresa. */}
+            {p.empresa && (
+              <span className="chip chip-neutro max-w-full" title={`Trabalha em ${p.empresa}`}>
+                <Building2 className="shrink-0" /> <span className="truncate">Trabalha em {p.empresa.replace(/^@/, "")}</span>
+              </span>
+            )}
             {p.disponivel && <span className="chip chip-neutro">Disponível para contratação</span>}
             {aviso && (
               <span className="selo-salvo max-w-full">
@@ -71,20 +77,10 @@ export default function CardCandidato({
           <p className="line-clamp-2 flex-1 text-sm text-muted">{p.bio ?? "Sem biografia informada."}</p>
         )}
 
-        {(p.localizacao || p.empresa) && (
-          <p className="flex min-w-0 items-center gap-x-3 text-xs text-muted">
-            {p.localizacao && (
-              <span className="flex min-w-0 items-center gap-1">
-                <MapPin size={12} className="shrink-0" aria-hidden />
-                <span className="truncate">{p.localizacao}</span>
-              </span>
-            )}
-            {p.empresa && (
-              <span className="flex min-w-0 items-center gap-1">
-                <Building2 size={12} className="shrink-0" aria-hidden />
-                <span className="truncate">{p.empresa}</span>
-              </span>
-            )}
+        {p.localizacao && (
+          <p className="flex min-w-0 items-center gap-1 text-xs text-muted">
+            <MapPin size={12} className="shrink-0" aria-hidden />
+            <span className="truncate">{p.localizacao}</span>
           </p>
         )}
 

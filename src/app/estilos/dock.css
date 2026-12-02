@@ -1,0 +1,463 @@
+/* Dock do app: barra horizontal fixa embaixo (ver components/Dock.tsx).
+   Base: componente "3D frosted glass dock" pedido pelo usuário. Tokens com prefixo --dock- para não mudar
+   as curvas do resto do site; sem quique (DESIGN.md). A mola que aumenta o ícone perto do mouse é a exceção pedida. */
+
+:root {
+  --dock-altura: 5.75rem; /* espaço que o conteúdo reserva embaixo */
+  --dock-stagger: 40ms; --dock-micro: 80ms; --dock-quick: 150ms; --dock-fast: 250ms; --dock-medium: 350ms; --dock-slow: 400ms;
+  --dock-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dock-distance-micro: 4px;
+}
+@media (min-width: 48rem) { :root { --dock-altura: 7rem; } }
+
+.dock {
+  position: fixed; inset-inline: 0; bottom: 0; z-index: 30; display: flex; justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom); pointer-events: none;
+}
+.dock-area { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 0.5rem; }
+.dock-prateleira { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); contain: layout style; }
+/* Escuro (padrão): vidro fosco escuro e quase opaco, nas cores do tema; só uma linha de luz na borda de cima. */
+.dock-placa {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--surface-2) 94%, transparent) 0%, color-mix(in oklab, var(--surface) 97%, transparent) 100%);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 18px 36px -10px rgb(0 0 0 / 0.7), 0 4px 12px rgb(0 0 0 / 0.35), inset 0 -1px 0 rgb(255 255 255 / 0.05);
+}
+.dock-borda {
+  position: absolute; inset-inline: 0; top: 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07) 0%, rgb(255 255 255 / 0.02) 100%);
+  border: 1px solid rgb(255 255 255 / 0.1); border-top-color: rgb(255 255 255 / 0.2);
+}
+/* No tema claro o vidro branco some no fundo claro: escurece um pouco a placa. */
+:root[data-tema="claro"] .dock-placa {
+  background: linear-gradient(180deg, rgb(15 118 110 / 0.16) 0%, rgb(15 118 110 / 0.10) 60%, rgb(255 255 255 / 0.7) 100%);
+  border-color: rgb(15 118 110 / 0.25);
+  box-shadow: 0 18px 34px -12px rgb(7 32 29 / 0.35), inset 0 -1.5px 2px rgb(255 255 255 / 0.9);
+}
+:root[data-tema="claro"] .dock-borda { border-color: rgb(15 118 110 / 0.2); }
+
+.dock-linha { position: relative; z-index: 1; display: flex; align-items: flex-end; pointer-events: auto; }
+.dock-item { position: relative; z-index: 3; flex-shrink: 0; contain: layout style; }
+.dock-botao {
+  display: block; width: 100%; height: 100%; border-radius: 22%;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform var(--dock-micro) ease-out;
+}
+.dock-botao:active { transform: scale(0.96); }
+.dock-botao:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.dock-visual { display: block; width: 100%; height: 100%; transform-origin: center bottom; will-change: transform; }
+.dock-visual svg { width: 100%; height: 100%; }
+
+/* Nome da página atual, fixo embaixo do ícone dela, na frente da prateleira. */
+.dock-nome {
+  position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-size: 0.625rem; font-weight: 600; line-height: 1; letter-spacing: 0.01em; color: var(--foreground);
+}
+
+/* ---------- Animações de cada ícone (só transform/opacity) ---------- */
+/* Favoritos: terminal pops forward, </> splits wide, traffic dots hop */
+.dock-code-folder,
+.dock-code-card,
+.dock-code-left,
+.dock-code-right,
+.dock-code-slash,
+.dock-code-dot,
+.dock-code-lines {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--dock-medium) var(--dock-ease);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-folder {
+  transform: rotate(2.5deg) scale(0.97);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-card {
+  transform: translate3d(0, -9px, 0) rotate(-3.5deg) scale(1.09);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-left {
+  transform: translate3d(-6.5px, 0, 0) scale(1.08);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-right {
+  transform: translate3d(6.5px, 0, 0) scale(1.08);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-slash {
+  transform: rotate(18deg) scale(1.16);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-dot-1 {
+  transform: translate3d(0, -3.5px, 0) scale(1.32);
+  transition-delay: 0ms;
+}
+.dock-item:is(:hover, :focus-within) .dock-code-dot-2 {
+  transform: translate3d(0, -3.5px, 0) scale(1.32);
+  transition-delay: var(--dock-stagger);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-dot-3 {
+  transform: translate3d(0, -3.5px, 0) scale(1.32);
+  transition-delay: calc(var(--dock-stagger) * 2);
+}
+.dock-item:is(:hover, :focus-within) .dock-code-lines {
+  transform: scaleX(1.14);
+}
+
+/* Início: head lifts & tilts playfully while bust rises */
+.dock-profile-head,
+.dock-profile-bust {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--dock-medium) var(--dock-ease);
+}
+.dock-item:is(:hover, :focus-within) .dock-profile-head {
+  transform: translate3d(0, -7.5px, 0) rotate(7deg) scale(1.11);
+}
+.dock-item:is(:hover, :focus-within) .dock-profile-bust {
+  transform: translate3d(0, -4.5px, 0) scale(1.07);
+}
+
+/* Comparações: document lifts boldly + avatar pops + cascading line highlight */
+.dock-resume-sheet,
+.dock-resume-avatar,
+.dock-resume-line {
+  transform-box: fill-box;
+  transition: transform var(--dock-medium) var(--dock-ease),
+    opacity var(--dock-fast) ease-out;
+}
+.dock-resume-sheet,
+.dock-resume-avatar {
+  transform-origin: center;
+}
+.dock-resume-line {
+  transform-origin: left center;
+}
+.dock-item:is(:hover, :focus-within) .dock-resume-sheet {
+  transform: translate3d(0, -8px, 0) rotate(5deg) scale(1.07);
+}
+.dock-item:is(:hover, :focus-within) .dock-resume-avatar {
+  transform: scale(1.16) rotate(-6deg);
+}
+.dock-item:is(:hover, :focus-within) .dock-resume-line-1 {
+  transform: translate3d(var(--dock-distance-micro), 0, 0) scaleX(1.07);
+  opacity: 1;
+  transition-delay: 0ms;
+}
+.dock-item:is(:hover, :focus-within) .dock-resume-line-2 {
+  transform: translate3d(var(--dock-distance-micro), 0, 0) scaleX(1.07);
+  opacity: 1;
+  transition-delay: var(--dock-stagger);
+}
+.dock-item:is(:hover, :focus-within) .dock-resume-line-3 {
+  transform: translate3d(var(--dock-distance-micro), 0, 0) scaleX(1.07);
+  opacity: 1;
+  transition-delay: calc(var(--dock-stagger) * 2);
+}
+.dock-item:is(:hover, :focus-within) .dock-resume-line-4 {
+  transform: translate3d(var(--dock-distance-micro), 0, 0) scaleX(1.07);
+  opacity: 1;
+  transition-delay: calc(var(--dock-stagger) * 3);
+}
+
+/* Semelhantes: Real-time calligraphic writing animation across curve */
+.dock-pen-nib {
+  transform-box: fill-box;
+  transform-origin: 20% 80%;
+  transition: transform var(--dock-slow) var(--dock-ease);
+}
+
+.dock-ink-group {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+.dock-ink-ambient,
+.dock-ink-stroke,
+.dock-ink-sheen {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--dock-medium) var(--dock-ease);
+}
+
+.dock-nib-flare {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity var(--dock-fast) ease-out;
+}
+
+@keyframes dock-pen-write {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  32% {
+    transform: translate3d(27px, -11px, 0) rotate(-6deg);
+  }
+  62% {
+    transform: translate3d(44px, 4px, 0) rotate(7deg);
+  }
+  86% {
+    transform: translate3d(65px, -7px, 0) rotate(-2deg);
+  }
+  100% {
+    transform: translate3d(68px, -14px, 0) rotate(6deg) scale(1.05);
+  }
+}
+
+@keyframes dock-ink-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  32% {
+    stroke-dashoffset: 58;
+  }
+  62% {
+    stroke-dashoffset: 28;
+  }
+  86% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dock-flare-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  15% {
+    opacity: 0.95;
+    transform: scale(1.3);
+  }
+  85% {
+    opacity: 0.95;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+.dock-item:is(:hover, :focus-within) .dock-pen-nib {
+  animation: dock-pen-write 720ms var(--dock-ease) forwards;
+}
+
+.dock-item:is(:hover, :focus-within) .dock-ink-ambient,
+.dock-item:is(:hover, :focus-within) .dock-ink-stroke,
+.dock-item:is(:hover, :focus-within) .dock-ink-sheen {
+  animation: dock-ink-draw 720ms var(--dock-ease) forwards;
+}
+
+.dock-item:is(:hover, :focus-within) .dock-nib-flare {
+  animation: dock-flare-glow 720ms var(--dock-ease) forwards;
+}
+
+/* Histórico: wooden pencil actively sketches notes & checkmark with cascade ring ripple */
+.dock-pencil {
+  transform-box: fill-box;
+  transform-origin: 30% 70%;
+  transition: transform var(--dock-medium) var(--dock-ease);
+}
+
+.dock-notebook-paper {
+  transform-box: fill-box;
+}
+
+.dock-pencil-stroke,
+.dock-pencil-check {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--dock-fast) var(--dock-ease);
+}
+
+.dock-notebook-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--dock-fast) var(--dock-ease);
+}
+
+@keyframes dock-pencil-sketch {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  24% {
+    /* Glide to first line & start sketching */
+    transform: translate3d(-18px, -18px, 0) rotate(-8deg) scale(0.96);
+  }
+  48% {
+    /* Draw across note line */
+    transform: translate3d(10px, -18px, 0) rotate(3deg) scale(0.98);
+  }
+  70% {
+    /* Move down to checkmark */
+    transform: translate3d(-14px, -2px, 0) rotate(-5deg) scale(0.95);
+  }
+  84% {
+    /* Tap checkmark flourish */
+    transform: translate3d(2px, -8px, 0) rotate(6deg) scale(1.02);
+  }
+  100% {
+    /* Energetic lift & celebrate */
+    transform: translate3d(8px, -14px, 0) rotate(14deg) scale(1.14);
+  }
+}
+
+@keyframes dock-graphite-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  48% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dock-check-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  50% {
+    stroke-dashoffset: 100;
+  }
+  84% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.dock-item:is(:hover, :focus-within) .dock-pencil {
+  animation: dock-pencil-sketch 720ms var(--dock-ease) forwards;
+}
+
+.dock-item:is(:hover, :focus-within) .dock-pencil-stroke {
+  animation: dock-graphite-draw 720ms var(--dock-ease) forwards;
+}
+
+.dock-item:is(:hover, :focus-within) .dock-pencil-check {
+  animation: dock-check-draw 720ms var(--dock-ease) forwards;
+}
+
+.dock-item:is(:hover, :focus-within) .dock-notebook-ring-1 {
+  transform: translate3d(-3px, 0, 0) scale(1.08);
+  transition-delay: 0ms;
+}
+.dock-item:is(:hover, :focus-within) .dock-notebook-ring-2 {
+  transform: translate3d(-3px, 0, 0) scale(1.08);
+  transition-delay: var(--dock-stagger);
+}
+.dock-item:is(:hover, :focus-within) .dock-notebook-ring-3 {
+  transform: translate3d(-3px, 0, 0) scale(1.08);
+  transition-delay: calc(var(--dock-stagger) * 2);
+}
+.dock-item:is(:hover, :focus-within) .dock-notebook-ring-4 {
+  transform: translate3d(-3px, 0, 0) scale(1.08);
+  transition-delay: calc(var(--dock-stagger) * 3);
+}
+.dock-item:is(:hover, :focus-within) .dock-notebook-ring-5 {
+  transform: translate3d(-3px, 0, 0) scale(1.08);
+  transition-delay: calc(var(--dock-stagger) * 4);
+}
+
+/* Configurações: brushed metal knobs roll across full track */
+.dock-knob-top,
+.dock-knob-bot,
+.dock-knob-top-spin,
+.dock-knob-bot-spin,
+.dock-track-fill-top,
+.dock-track-fill-bot {
+  transform-box: fill-box;
+  transition: transform var(--dock-medium) var(--dock-ease);
+}
+.dock-knob-top-spin,
+.dock-knob-bot-spin {
+  transform-origin: center;
+}
+.dock-track-fill-top {
+  transform-origin: left center;
+}
+.dock-track-fill-bot {
+  transform-origin: right center;
+}
+.dock-item:is(:hover, :focus-within) .dock-knob-top {
+  transform: translate3d(26px, 0, 0);
+}
+.dock-item:is(:hover, :focus-within) .dock-knob-top-spin {
+  transform: rotate(180deg);
+}
+.dock-item:is(:hover, :focus-within) .dock-track-fill-top {
+  transform: scaleX(2.08);
+}
+.dock-item:is(:hover, :focus-within) .dock-knob-bot {
+  transform: translate3d(-26px, 0, 0);
+}
+.dock-item:is(:hover, :focus-within) .dock-knob-bot-spin {
+  transform: rotate(-180deg);
+}
+.dock-item:is(:hover, :focus-within) .dock-track-fill-bot {
+  transform: scaleX(2.24);
+}
+
+/* Relatórios: folha sobe, barras crescem em cascata e a linha de tendência se redesenha */
+.dock-chart-sheet,
+.dock-chart-bar,
+.dock-chart-dot {
+  transform-box: fill-box;
+  transition: transform var(--dock-medium) var(--dock-ease);
+}
+.dock-chart-sheet,
+.dock-chart-dot {
+  transform-origin: center;
+}
+.dock-chart-bar {
+  transform-origin: center bottom;
+}
+.dock-chart-line {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+@keyframes dock-chart-draw {
+  0% { stroke-dashoffset: 100; }
+  100% { stroke-dashoffset: 0; }
+}
+.dock-item:is(:hover, :focus-within) .dock-chart-sheet {
+  transform: translate3d(0, -7px, 0) rotate(-4deg) scale(1.06);
+}
+.dock-item:is(:hover, :focus-within) .dock-chart-bar-1 { transform: scaleY(1.3); transition-delay: 0ms; }
+.dock-item:is(:hover, :focus-within) .dock-chart-bar-2 { transform: scaleY(1.22); transition-delay: var(--dock-stagger); }
+.dock-item:is(:hover, :focus-within) .dock-chart-bar-3 { transform: scaleY(1.4); transition-delay: calc(var(--dock-stagger) * 2); }
+.dock-item:is(:hover, :focus-within) .dock-chart-bar-4 { transform: scaleY(1.12); transition-delay: calc(var(--dock-stagger) * 3); }
+.dock-item:is(:hover, :focus-within) .dock-chart-line {
+  animation: dock-chart-draw 520ms var(--dock-ease) forwards;
+}
+.dock-item:is(:hover, :focus-within) .dock-chart-dot {
+  transform: scale(1.35);
+  transition-delay: 300ms;
+}
+
+/* Equipe: os dois de trás se abrem para os lados e a pessoa da frente sobe */
+.dock-team-left,
+.dock-team-right,
+.dock-team-front {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform var(--dock-medium) var(--dock-ease);
+}
+.dock-item:is(:hover, :focus-within) .dock-team-left {
+  transform: translate3d(-5px, -4px, 0) rotate(-6deg);
+}
+.dock-item:is(:hover, :focus-within) .dock-team-right {
+  transform: translate3d(5px, -4px, 0) rotate(6deg);
+  transition-delay: var(--dock-stagger);
+}
+.dock-item:is(:hover, :focus-within) .dock-team-front {
+  transform: translate3d(0, -6px, 0) scale(1.08);
+  transition-delay: calc(var(--dock-stagger) * 2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-visual { transform: none !important; }
+  .dock-item * { animation: none !important; transition-duration: 0.01ms !important; }
+}

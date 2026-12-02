@@ -1,0 +1,21 @@
+/* Medidor de força da senha, avatar do recrutador e peças da página Configurações. */
+
+.medidor-senha { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; --cor-forca: var(--border); }
+.medidor-senha span { height: 6px; border-radius: 9999px; background: var(--surface-2); }
+.medidor-senha span[data-cheio] { background: var(--cor-forca); }
+.medidor-senha[data-forca="fraca"] { --cor-forca: var(--danger); }
+.medidor-senha[data-forca="media"] { --cor-forca: #f59e0b; }
+.medidor-senha[data-forca="forte"] { --cor-forca: var(--primary); }
+:root[data-tema="claro"] .medidor-senha[data-forca="media"] { --cor-forca: #b45309; }
+
+/* Avatar: foto do recrutador ou a inicial sobre a cor primária. */
+.avatar {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; overflow: hidden;
+  border-radius: 9999px; background: var(--primary); color: var(--on-primary); font-weight: 700; line-height: 1;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Opções de tema (rádios com cara de cartão). */
+.opcao-tema { position: relative; display: flex; align-items: center; gap: 0.75rem; cursor: pointer; }
+.opcao-tema:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.opcao-tema:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }

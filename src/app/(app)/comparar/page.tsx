@@ -2,7 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, ChevronDown, History, Plus, X } from "lucide-react";
+import { AtividadeComparada } from "@/components/Atividade";
 import Carregando from "@/components/Carregando";
+import ComparacaoManual from "@/components/ComparacaoManual";
+import { obterAtividade } from "@/lib/github";
 import ComparacaoView from "@/components/ComparacaoView";
 import { SalvarComparacao } from "@/components/Comparacoes";
 import { NeonCheckbox } from "@/components/Controles";
@@ -56,6 +59,13 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Record<string,
           take: 3,
         })
       : [];
+
+  const candidatos = itens.map((i) => ({ login: i.perfil.login, nome: i.perfil.nome ?? i.perfil.login }));
+  const atributos = await db.atributo.findMany({
+    where: { recrutadorId: empresa.recrutador.id },
+    include: { marcas: { where: { githubLogin: { in: candidatos.map((c) => c.login) } } } },
+    orderBy: { criadoEm: "asc" },
+  });
 
   const url = (ls: string[]) => {
     const u = new URLSearchParams();
@@ -170,8 +180,29 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Record<string,
         <div className="mt-6 space-y-6">
           <ComparacaoView itens={itens} metricas={metricas} />
           {itens.length >= 2 && <SalvarComparacao logins={itens.map((i) => i.perfil.login)} metricas={metricas} />}
+          <ComparacaoManual
+            key={atributos.map((a) => a.id).join()}
+            candidatos={candidatos}
+            atributos={atributos.map((a) => ({ id: a.id, nome: a.nome, marcados: a.marcas.map((m) => m.githubLogin) }))}
+          />
+          <Suspense fallback={<div className="esqueleto h-64" />}>
+            <SecaoAtividade candidatos={candidatos} />
+          </Suspense>
         </div>
       )}
     </>
   );
+}
+
+/** Mapa de atividade de todos lado a lado; carrega à parte porque consulta o GitHub (GraphQL). */
+async function SecaoAtividade({ candidatos }: { candidatos: { login: string; nome: string }[] }) {
+  const atividades = await Promise.all(candidatos.map((c) => obterAtividade(c.login))).catch(() => null);
+  if (!atividades) {
+    return (
+      <p role="alert" className="alerta">
+        Não foi possível carregar a atividade do GitHub agora. Tente novamente em alguns instantes.
+      </p>
+    );
+  }
+  return <AtividadeComparada itens={candidatos.map((c, i) => ({ ...c, atividade: atividades[i] }))} />;
 }
