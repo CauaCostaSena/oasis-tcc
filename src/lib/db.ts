@@ -9,6 +9,8 @@ const adapter = new PrismaMariaDb({
   user: decodeURIComponent(u.username),
   password: decodeURIComponent(u.password),
   database: u.pathname.slice(1),
+  // Banco na nuvem (ex.: TiDB): a URL traz ?sslaccept=strict, o mesmo parâmetro que o prisma migrate lê.
+  ssl: u.searchParams.has("sslaccept") ? { rejectUnauthorized: true } : undefined,
 });
 
 // Reaproveita a conexão entre recarregamentos do modo dev.
