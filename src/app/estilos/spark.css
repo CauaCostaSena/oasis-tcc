@@ -1,0 +1,82 @@
+/* Spark (components/ui/spark.tsx). A peça foi desenhada numa grade de 20: cada unidade = --lsv-size / 20. */
+.lsv-spark {
+  --u: calc(var(--lsv-size) / 20);
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--lsv-size);
+  height: var(--lsv-size);
+  vertical-align: middle;
+}
+.lsv-spark-turn {
+  position: absolute;
+  inset: 0;
+  animation: lsv-spark-turn calc(var(--_duration) * 6) linear infinite;
+  animation-play-state: var(--_play-state);
+}
+.lsv-spark-arm {
+  position: absolute;
+  inset: 0;
+  transform: rotate(calc(var(--i) * 45deg));
+}
+.lsv-spark-petal {
+  position: absolute;
+  left: calc(50% - var(--u));
+  bottom: calc(50% + 3 * var(--u));
+  width: calc(2 * var(--u));
+  height: calc(var(--length) * var(--u));
+  border-radius: var(--u);
+  background: currentColor;
+  transform-origin: 50% calc(100% + 3 * var(--u));
+  animation:
+    lsv-spark-flare var(--_duration) infinite,
+    lsv-spark-breathe calc(var(--_duration) / 2) ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * var(--_duration) / -8);
+  animation-play-state: var(--_play-state);
+}
+
+@keyframes lsv-spark-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes lsv-spark-flare {
+  0%,
+  100% {
+    transform: scaleY(0.707);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  25% {
+    transform: scaleY(1.414);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+}
+
+@keyframes lsv-spark-breathe {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* Indicador "Carregando": a faísca e a palavra pequena embaixo. */
+.carregando {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  color: var(--primary);
+}
+.carregando small {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lsv-spark-turn,
+  .lsv-spark-petal {
+    animation-duration: calc(var(--_duration) * 3);
+  }
+}

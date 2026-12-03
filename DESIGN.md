@@ -7,7 +7,7 @@ Referência do visual do site, atualizada depois do polimento de 20/11/2026 e da
 - Produto para recrutadores de empresas: a maior parte é tela de trabalho (busca, análise, comparação). Clareza e consistência valem mais que efeito.
 - Tema **escuro por padrão** e tema **claro**, os dois em verde-água. O tema fica em `data-tema="claro"` no `<html>`, salvo no `localStorage` e aplicado antes da primeira pintura (script em `src/app/layout.tsx`).
 - Site todo em português.
-- A landing é a única tela "de vitrine". **Desde 02/12/2026 ela é só a abertura animada** (`components/ui/cold-email-crowd-hero.tsx`, componente pedido pelo usuário): multidão (Open Peeps CC0, em `public/landing/pessoas`), sinal do GitHub sobre uma pessoa, contato voando e resposta voltando. Visual **sempre claro, igual ao original** (Inter, Source Serif 4, JetBrains Mono via next/font em `page.tsx`; CSS próprio com prefixo `.rch`), não segue o tema do site. Menu: Planos e benefícios (janela com `components/Planos` dentro de `.tema-claro`), Entrar, Cadastrar. No celular as alturas do farol e da multidão vêm de `--by`/`--top`. O app continua sóbrio.
+- A landing é a única tela "de vitrine". **Desde 02/12/2026 ela é só a abertura animada** (`components/ui/cold-email-crowd-hero.tsx`, componente pedido pelo usuário): multidão (Open Peeps CC0, em `public/landing/pessoas`), sinal do GitHub sobre uma pessoa, contato voando e resposta voltando. Visual **sempre claro, igual ao original** (Inter, Source Serif 4, JetBrains Mono via next/font em `page.tsx`; CSS próprio com prefixo `.rch`), não segue o tema do site. Menu: Planos e benefícios (janela com `components/Planos` dentro de `.tema-claro`), Entrar, Cadastrar. No celular as alturas do farol e da multidão vêm de `--by`/`--top`. As pessoas são bustos: cada figura se apoia no pé da caixa (`object-position: bottom`) e some num degradê na cintura (máscara), para ninguém parecer flutuar quando não há outra pessoa na frente. O app continua sóbrio.
 
 ## Fontes
 
@@ -79,14 +79,17 @@ A tabela de linguagens usa uma cor só (`--primary` misturado a `--surface-2`, n
 | `.neon-salvo` / `.selo-salvo` | linha laranja que circula o card / selo "já salvo" |
 | `dialog.popup` | pop-up de filtros (`<dialog>` nativo) |
 | `.barra` | barra de progresso do plano (enche ao abrir) |
-| `.esqueleto` | carregamento (`Carregando.tsx`) |
+| `.carregando` + `.lsv-spark` (`estilos/spark.css`, `components/ui/spark.tsx`) | **desde 03/12/2026** toda espera mostra a faísca (Spark, loadsv, MIT) com "Carregando" pequeno embaixo: `<Carregando />` nos `Suspense` e pop-ups; `<Pendente texto="Salvando" />` dentro dos botões. `.esqueleto` não é mais usado |
+| `.aviso-campo` (`estilos/escolha.css`, `components/AvisosCampo.tsx`) | substitui o balão nativo "Preencha este campo." em **todo** formulário: popover (fica por cima dos `<dialog>`), texto em português a partir do `validity`, só o primeiro campo errado, borda vermelha `.campo-invalido`. Campos com `pattern` levam `title` (vira a mensagem) |
+| `.lista-escolha`, `input.radio`, `input.caixa`, `select.field` (`estilos/escolha.css`) | listas de opções em card (pastas, motivos), rádio e checkbox nativos no visual do site (nada de `accent-color`), lista suspensa com a seta do site |
+| `.carimbo` / `.carimbo-mini` | carimbo escolar vermelho (borda dupla, torto, tinta falhada por máscara) sobre o card quando um colega tirou o candidato das pastas dele com um motivo (`components/Carimbo.tsx`) |
 | `.entra` | entrada com fade + 14px |
 | `.pasta*` | pastas de favoritos que abrem no hover/foco |
 | `.titulo-gigante` | título enorme da landing, cor sólida |
 | `kbd.tecla` | atalho de teclado (sem `display` próprio, para `hidden` funcionar) |
 | `.tema-claro-so` / `.tema-escuro-so` | mostrar algo só num tema |
 | `.tema-botao` (`estilos/tema.css`) | botão de tema "céu": sol e nuvens no claro, lua e estrelas no escuro; estado vem de `data-tema`. A troca de tema é seca (`data-trocando-tema` desliga as transições do site por um quadro) |
-| `.portfolio-capa` (`estilos/portfolio.css`) | capa de vidro fosco do portfólio na cor escolhida, com folhas atrás e clipe; **parada e sem brilho** (pedido) |
+| `.ffl-*` (`estilos/pasta-portfolio.css`, `components/ui/frosted-folder-lookbook.tsx`) | **desde 03/12/2026** o portfólio é uma pasta de plástico fosco na cor dele (componente Frosted Folder Lookbook adaptado). Na lista de Favoritos é a capa fechada e parada (`href`); na página do portfólio ela **abre sozinha** (`abrirApos`): sai o prendedor, a capa gira e as fichas dos candidatos (nome, @usuário, linguagem, cidade, último contato; mais de 4 vira "+N") se espalham. Pedido: **sem fotos, sem brilho, sem inclinar com o mouse** |
 | `.cor-opcao` | bolinha de cor para escolher a cor do portfólio |
 | `.dock*` (`estilos/dock.css`) | dock de navegação; tokens próprios `--dock-*` para não mudar as curvas do site |
 | `.medidor-senha` (`estilos/config.css`, `MedidorSenha.tsx`) | 5 barrinhas (fraca vermelho, média âmbar, forte primária) + regras que faltam: cinza antes de digitar, vermelho com X depois; a regra cumprida some. Regras em `lib/senha.ts` (servidor usa as mesmas) |
@@ -105,7 +108,9 @@ Importados em `globals.css` depois do Tailwind.
 
 ## Ícones
 
-Só **lucide-react** (exceção: os ícones 3D do dock, SVG próprios em `Dock.tsx`). Nada de caracteres no lugar de ícone (✳, ↑, ★). Tamanhos: 16 em botões e listas, 18 em atalhos e navegação, 12–14 em chips e metadados, 32 em estados vazios. Repositórios = `BookMarked`.
+**Logo (desde 03/12/2026):** palmeira com folhas que terminam em nós de circuito e marcas de código, sobre uma duna que vira onda. É vetor próprio em `components/Logo.tsx` (`MarcaOasis`, traço `currentColor`); abaixo de 40px usa a versão simples (traço grosso, sem marcas). Ícone da aba: `app/icon.svg` (fundo `--surface` escuro, traço `#2dd4bf`). Não usar mais o `Palmtree` do lucide.
+
+Só **lucide-react** (exceções: os ícones 3D do dock, SVG próprios em `Dock.tsx`, e a logo). Nada de caracteres no lugar de ícone (✳, ↑, ★). Tamanhos: 16 em botões e listas, 18 em atalhos e navegação, 12–14 em chips e metadados, 32 em estados vazios. Repositórios = `BookMarked`.
 
 ## Layout das telas
 
@@ -150,7 +155,10 @@ Só **lucide-react** (exceção: os ícones 3D do dock, SVG próprios em `Dock.t
 | Landing | `src/app/page.tsx`, `components/ui/cold-email-crowd-hero.tsx`, `components/Planos.tsx` (as seções antigas, o card 3D, `landing.css`, `Tilt` e `BarraRolagem` foram apagados em 02/12/2026) |
 | Acesso | `components/FormularioAuth.tsx`, `components/SelecaoPerfil.tsx`, `app/perfis/page.tsx` |
 | Casca do app | `app/(app)/layout.tsx`, `components/Dock.tsx`, `components/NavApp.tsx` (busca e sino), `components/Spotlight.tsx`, `components/BotaoTema.tsx` |
-| Portfólios e contatos | `app/(app)/portfolios/[id]`, `components/Portfolio.tsx`, `app/actions/portfolios.ts` |
+| Portfólios e contatos | `app/(app)/portfolios/[id]`, `components/Portfolio.tsx`, `components/ui/frosted-folder-lookbook.tsx`, `app/actions/portfolios.ts` |
+| Favoritos em várias pastas (03/12/2026) | `components/BotaoFavorito.tsx` (pop-up de pastas com caixas; remover pergunta portfólios e o motivo), `components/Carimbo.tsx`, `app/actions/candidatos.ts` (`salvarPastas`, `removerFavorito`, `decidirCarimbo`), regra pura `mudancasPastas` e `MOTIVOS_REMOCAO` em `lib/visibilidade.ts`, tabelas `FavoritoPasta` e `RemocaoFavorito` |
+| Avisos e espera | `components/AvisosCampo.tsx` (no layout raiz), `components/Carregando.tsx` (`Carregando`, `Pendente`), `components/ui/spark.tsx` |
+| Logo | `components/Logo.tsx` (`MarcaOasis`), `app/icon.svg` |
 | Atividade e comparação manual | `components/Atividade.tsx`, `components/ComparacaoManual.tsx` (na página `comparar`) |
 | Relatórios | `app/(app)/relatorios` (gráficos em SVG, cores `--serie-1..4` fixas por série) |
 | Equipe | `app/(app)/equipe` (colegas, pastas deles, quem salvou, buscas e contatos) |

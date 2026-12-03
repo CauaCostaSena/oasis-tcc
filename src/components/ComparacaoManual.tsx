@@ -65,7 +65,7 @@ export default function ComparacaoManual({ atributos, candidatos }: { atributos:
                       <label className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--r-controle)] hover:bg-primary-soft">
                         <input
                           type="checkbox"
-                          className="h-4 w-4 accent-[var(--primary)]"
+                          className="caixa"
                           checked={marcas.has(`${a.id}:${c.login}`)}
                           onChange={(e) => alternar(a.id, c.login, e.target.checked)}
                           aria-label={`${c.nome}: ${a.nome}`}

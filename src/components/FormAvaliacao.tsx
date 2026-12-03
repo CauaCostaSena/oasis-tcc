@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { excluirAvaliacao, salvarAvaliacao } from "@/app/actions/candidatos";
 import type { Estado } from "@/app/actions/auth";
 import { Switch } from "./Controles";
+import { Pendente } from "@/components/Carregando";
 
 export default function FormAvaliacao({ login }: { login: string }) {
   const [estado, acao, pendente] = useActionState(async (anterior: Estado, f: FormData) => {
@@ -60,7 +61,7 @@ export default function FormAvaliacao({ login }: { login: string }) {
       </label>
       <div className="flex gap-2">
         <button disabled={pendente} aria-busy={pendente} className="btn btn-primary">
-          {pendente ? "Salvando..." : "Salvar comentário"}
+          {pendente ? <Pendente texto="Salvando" /> : "Salvar comentário"}
         </button>
         <button type="reset" className="btn btn-ghost">
           Limpar
@@ -84,7 +85,7 @@ export function BotaoExcluirAvaliacao({ id }: { id: number }) {
       }
       className="btn btn-ghost !px-2.5 text-xs hover:!bg-danger-soft hover:!text-danger"
     >
-      <Trash2 size={14} /> {pendente ? "Excluindo..." : "Excluir"}
+      <Trash2 size={14} /> {pendente ? <Pendente texto="Excluindo" /> : "Excluir"}
     </button>
   );
 }

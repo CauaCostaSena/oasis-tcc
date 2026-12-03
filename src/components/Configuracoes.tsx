@@ -124,11 +124,11 @@ export function FormPin() {
     >
       <label className="block text-sm font-medium">
         PIN atual
-        <input name="atual" type="password" inputMode="numeric" pattern="\d{4}" maxLength={4} required autoComplete="off" className="field mt-1" />
+        <input name="atual" type="password" inputMode="numeric" pattern="\d{4}" title="O PIN tem 4 números." maxLength={4} required autoComplete="off" className="field mt-1" />
       </label>
       <label className="block text-sm font-medium">
         Novo PIN (4 números)
-        <input name="novo" type="password" inputMode="numeric" pattern="\d{4}" maxLength={4} required autoComplete="off" className="field mt-1" />
+        <input name="novo" type="password" inputMode="numeric" pattern="\d{4}" title="O PIN tem 4 números." maxLength={4} required autoComplete="off" className="field mt-1" />
       </label>
       <button disabled={pendente} className="btn btn-outline">
         Trocar PIN

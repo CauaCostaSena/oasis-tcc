@@ -2,7 +2,6 @@
 
 import { refresh } from "next/cache";
 import { db } from "@/lib/db";
-import { LOGIN_VALIDO } from "@/lib/github";
 import { empresaAtual } from "@/lib/session";
 import { pastasVisiveis, podeAdministrar } from "@/lib/visibilidade";
 
@@ -79,35 +78,5 @@ export async function excluirPasta(id: number): Promise<string | undefined> {
   const r = await pastaAdministravel(id);
   if ("erro" in r) return r.erro;
   await db.pasta.delete({ where: { id } });
-  refresh();
-}
-
-export async function moverFavorito(login: string, pastaId: number | null): Promise<string | undefined> {
-  const empresa = await empresaAtual();
-  if (!LOGIN_VALIDO.test(login)) return "Usuário inválido.";
-  const visiveis = pastasVisiveis(empresa.id, empresa.recrutador.id);
-  const pasta = pastaId === null ? null : await db.pasta.findFirst({ where: { id: pastaId, ...visiveis } });
-  if (pastaId !== null && !pasta) return "Pasta não encontrada.";
-  const fav = await db.favorito.findUnique({ where: { empresaId_githubLogin: { empresaId: empresa.id, githubLogin: login } } });
-  if (!fav) return "Favorito não encontrado.";
-  // Não tira o favorito de uma pasta que este recrutador não vê (pasta privada de outra pessoa).
-  if (fav.pastaId !== null && !(await db.pasta.findFirst({ where: { id: fav.pastaId, ...visiveis }, select: { id: true } }))) {
-    return "Este favorito está numa pasta que você não tem acesso.";
-  }
-  await db.favorito.update({
-    where: { empresaId_githubLogin: { empresaId: empresa.id, githubLogin: login } },
-    data: { pastaId, recrutadorId: empresa.recrutador.id },
-  });
-  // Avisa os outros recrutadores (sino). Só em pasta de todos, para não revelar o nome de uma pasta restrita.
-  if (pasta?.todos) {
-    await db.notificacao.create({
-      data: {
-        empresaId: empresa.id,
-        autorId: empresa.recrutador.id,
-        texto: `${empresa.recrutador.nome} adicionou @${login} à pasta “${pasta.nome}”.`,
-        link: `/favoritos?pasta=${pasta.id}`,
-      },
-    });
-  }
   refresh();
 }

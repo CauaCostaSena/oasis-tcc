@@ -6,6 +6,9 @@
 @import "./estilos/dock.css";
 @import "./estilos/tema.css";
 @import "./estilos/config.css";
+@import "./estilos/spark.css";
+@import "./estilos/escolha.css";
+@import "./estilos/pasta-portfolio.css";
 
 /* Tema escuro é o padrão; o claro entra com data-tema="claro" no <html> (ver BotaoTema). */
 :root {

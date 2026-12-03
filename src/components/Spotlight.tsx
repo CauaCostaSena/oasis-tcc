@@ -12,6 +12,7 @@ import {
   filtrosParaParams, rotulos, temCriterio, type CampoTexto, type Filtros, type Ordem,
 } from "@/lib/filtros";
 import { Switch } from "./Controles";
+import { Pendente } from "@/components/Carregando";
 
 export type FiltroSalvo = { id: number; nome: string; filtros: Filtros };
 
@@ -241,7 +242,7 @@ export default function Spotlight({
             )}
           </button>
           <button disabled={pendente} aria-label="Buscar" aria-busy={pendente} className="btn btn-primary">
-            <span className="hidden sm:inline">{pendente ? "Buscando..." : "Buscar"}</span>
+            <span className="hidden sm:inline">{pendente ? <Pendente texto="Buscando" /> : "Buscar"}</span>
             <ArrowRight size={16} className="seta" />
           </button>
         </form>
@@ -484,7 +485,7 @@ export default function Spotlight({
             Limpar tudo
           </button>
           <button type="button" disabled={pendente} aria-busy={pendente} onClick={() => buscar(comTexto()) && popup.current?.close()} className="btn btn-primary">
-            {pendente ? "Buscando..." : "Aplicar e buscar"} <ArrowRight size={16} className="seta" />
+            {pendente ? <Pendente texto="Buscando" /> : "Aplicar e buscar"} <ArrowRight size={16} className="seta" />
           </button>
         </footer>
       </dialog>

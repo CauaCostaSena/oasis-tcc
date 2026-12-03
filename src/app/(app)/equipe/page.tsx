@@ -71,7 +71,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/equipe">["
     }),
     db.favorito.findMany({
       where: quem,
-      include: { pasta: { include: { membros: true } }, recrutador: { select: AVATAR } },
+      include: { pastas: { include: { pasta: { include: { membros: true } } } }, recrutador: { select: AVATAR } },
       orderBy: { criadoEm: "desc" },
       take: LIMITE,
     }),
@@ -88,6 +88,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/equipe">["
           <Link href="/equipe" className={`chip ${filtro ? "chip-neutro" : ""}`} aria-current={filtro ? undefined : "page"}>
             Todos os colegas
           </Link>
+          {filtro && (
+            <span className="chip inline-flex items-center gap-1.5" aria-current="page">
+              <Avatar r={filtro} tamanho={18} /> Só {filtro.nome}
+            </span>
+          )}
         </div>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {colegas.map((c) => (
@@ -145,7 +150,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/equipe">["
       <section className="mt-12">
         <Titulo
           t="Quem salvou quem"
-          d="Favoritos de cada colega. Quando alguém move um favorito de pasta, ele passa a contar para quem moveu."
+          d="Favoritos que cada colega salvou e as pastas onde estão hoje."
         />
         {salvos.length === 0 ? (
           <Vazio texto="Nenhum candidato salvo pelos colegas." />
@@ -156,7 +161,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/equipe">["
                 <tr className="border-b border-border text-left text-muted">
                   <th className="p-3 font-medium">Candidato</th>
                   <th className="p-3 font-medium">Salvo por</th>
-                  <th className="p-3 font-medium">Pasta</th>
+                  <th className="p-3 font-medium">Pastas</th>
                   <th className="p-3 font-medium">Quando</th>
                 </tr>
               </thead>
@@ -170,7 +175,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/equipe">["
                     </td>
                     <td className="p-3">{f.recrutador && <Pessoa r={f.recrutador} />}</td>
                     <td className="p-3 text-muted">
-                      {!f.pasta ? "Sem pasta" : podeVerPasta(f.pasta, eu) ? f.pasta.nome : "Pasta restrita"}
+                      {f.pastas.length === 0
+                        ? "Sem pasta"
+                        : f.pastas.map((l) => (podeVerPasta(l.pasta, eu) ? l.pasta.nome : "Pasta restrita")).filter((n, i, a) => a.indexOf(n) === i).join(", ")}
                     </td>
                     <td className="num p-3 text-muted">{data(f.criadoEm)}</td>
                   </tr>

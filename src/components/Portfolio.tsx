@@ -1,15 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Paperclip, Pencil, Plus, Trash2, UserMinus } from "lucide-react";
+import { Pencil, Plus, Trash2, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import {
   adicionarAoPortfolio, adicionarNota, atualizarResultado, criarPortfolio, editarPortfolio, excluirContato, excluirNota,
   excluirPortfolio, registrarContato, removerDoPortfolio, salvarContatoCandidato,
 } from "@/app/actions/portfolios";
 import { CANAIS, CORES_PORTFOLIO, RESULTADOS } from "@/lib/visibilidade";
+import { Pendente } from "@/components/Carregando";
+import { FrostedFolderLookbook } from "@/components/ui/frosted-folder-lookbook";
 
 /** Roda a ação do servidor e mostra o toast; `ok` vazio = sem toast de sucesso. */
 function useAcao() {
@@ -24,21 +25,18 @@ function useAcao() {
   return [pendente, rodar] as const;
 }
 
-/** Capa de vidro do portfólio (parada, sem brilho). Clicar abre a página dele. */
+/** Capa do portfólio: a pasta de plástico fechada e parada. Clicar abre a página, onde ela se abre. */
 export function CapaPortfolio({ id, nome, cor, total, pasta }: { id: number; nome: string; cor: string; total: number; pasta: string }) {
   return (
-    <Link href={`/portfolios/${id}`} className="portfolio-capa" style={{ "--cor": cor } as React.CSSProperties} aria-label={`Abrir portfólio ${nome}`}>
-      <span className="portfolio-frente">
-        <Paperclip size={18} className="-ml-1 -mt-2 opacity-80" aria-hidden />
-        <span className="portfolio-rotulo mt-auto">Portfólio</span>
-        <span className="display mt-1 line-clamp-3 break-words text-lg font-bold leading-tight">{nome}</span>
-        <span className="mt-2 font-mono text-xs opacity-80">
-          {total} {total === 1 ? "candidato" : "candidatos"}
-        </span>
-        <span className="mt-auto truncate border-t border-white/20 pt-2 text-[11px] opacity-75">Pasta {pasta}</span>
-      </span>
-      <span className="portfolio-clipe" aria-hidden />
-    </Link>
+    <FrostedFolderLookbook
+      href={`/portfolios/${id}`}
+      title={nome}
+      subtitle={`${total} ${total === 1 ? "candidato" : "candidatos"}`}
+      line={`Pasta ${pasta}`}
+      tint={cor}
+      height="auto"
+      className="aspect-[3/4]"
+    />
   );
 }
 
@@ -109,7 +107,7 @@ export function NovoPortfolio({ pastaId, candidatos }: { pastaId: number; candid
                 {candidatos.map((c) => (
                   <li key={c.login}>
                     <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                      <input type="checkbox" name="c" value={c.login} className="h-4 w-4 accent-[var(--primary)]" />
+                      <input type="checkbox" name="c" value={c.login} className="caixa" />
                       <span className="truncate">{c.nome ?? c.login} <span className="text-muted">@{c.login}</span></span>
                     </label>
                   </li>
@@ -122,7 +120,7 @@ export function NovoPortfolio({ pastaId, candidatos }: { pastaId: number; candid
               Cancelar
             </button>
             <button disabled={pendente || candidatos.length === 0} className="btn btn-primary">
-              {pendente ? "Criando..." : "Criar portfólio"}
+              {pendente ? <Pendente texto="Criando" /> : "Criar portfólio"}
             </button>
           </div>
         </form>
@@ -176,7 +174,7 @@ export function AcoesPortfolio({ id, nome, cor, pastaId, podeExcluir }: { id: nu
               Cancelar
             </button>
             <button disabled={pendente} className="btn btn-primary">
-              {pendente ? "Salvando..." : "Salvar"}
+              {pendente ? <Pendente texto="Salvando" /> : "Salvar"}
             </button>
           </div>
         </form>
@@ -239,7 +237,7 @@ export function FormContatosCandidato({ login, atual }: { login: string; atual: 
       <input name="linkedin" defaultValue={atual.linkedin} type="url" maxLength={200} placeholder="https://linkedin.com/in/..." aria-label={`LinkedIn de @${login}`} className="field" />
       <input name="outro" defaultValue={atual.outro} maxLength={200} placeholder="Outro (Discord, site...)" aria-label={`Outro contato de @${login}`} className="field" />
       <button disabled={pendente} className="btn btn-outline sm:col-span-3 sm:justify-self-start">
-        {pendente ? "Salvando..." : "Salvar contatos"}
+        {pendente ? <Pendente texto="Salvando" /> : "Salvar contatos"}
       </button>
     </form>
   );
@@ -286,7 +284,7 @@ export function FormNota({ id, candidatos }: { id: number; candidatos: string[] 
       </div>
       <textarea name="texto" rows={3} maxLength={2000} required placeholder="O que você observou?" aria-label="Texto da anotação" className="field" />
       <button disabled={pendente} className="btn btn-primary">
-        {pendente ? "Salvando..." : "Salvar anotação"}
+        {pendente ? <Pendente texto="Salvando" /> : "Salvar anotação"}
       </button>
     </form>
   );
@@ -359,7 +357,7 @@ export function FormContato({ portfolioId, candidatos }: { portfolioId: number |
       </div>
       <textarea name="observacao" rows={2} maxLength={2000} placeholder="Observação (opcional)" aria-label="Observação do contato" className="field" />
       <button disabled={pendente || candidatos.length === 0} className="btn btn-primary">
-        {pendente ? "Registrando..." : "Registrar contato"}
+        {pendente ? <Pendente texto="Registrando" /> : "Registrar contato"}
       </button>
     </form>
   );

@@ -10,7 +10,8 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { animate, stagger } from "motion";
-import { Palmtree, X } from "lucide-react";
+import { X } from "lucide-react";
+import { MarcaOasis } from "@/components/Logo";
 import Planos from "@/components/Planos";
 
 const PEEPS = Array.from({ length: 20 }, (_, i) => `/landing/pessoas/${String(i + 1).padStart(2, "0")}.svg`);
@@ -82,7 +83,7 @@ const CSS = `
 .rch .pw{position:absolute;left:0}
 .rch .pe{width:100%;height:100%;will-change:transform;transform-origin:50% 88%}
 .rch .hp{position:relative;width:100%;height:100%}
-.rch .pw img{display:block;width:100%;height:100%;transition:filter .45s,transform .5s cubic-bezier(.3,1.6,.5,1)}
+.rch .pw img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;-webkit-mask-image:linear-gradient(#000 64%,transparent 96%);mask-image:linear-gradient(#000 64%,transparent 96%);transition:filter .45s,transform .5s cubic-bezier(.3,1.6,.5,1)}
 .rch .ok{position:absolute;left:64%;top:8%;width:24px;height:24px;border-radius:50%;background:var(--route);box-shadow:0 0 0 2.5px #fff,0 6px 12px -4px rgba(var(--ac),.6);display:grid;place-items:center;transform:scale(0);transition:transform .45s cubic-bezier(.3,1.7,.5,1)}
 .rch .ok svg{width:13px;height:13px}
 .rch .pw.done .ok{transform:scale(1)}
@@ -309,7 +310,7 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
         <svg className="grain"><filter id="rch-n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves={2} stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter><rect width="100%" height="100%" filter="url(#rch-n)" /></svg>
       </div>
       <header className="nav"><div className="in">
-        <Link className="brand" href="/" aria-label={`${brand} — início`}><span aria-hidden><Palmtree size={17} /></span>{brand}</Link>
+        <Link className="brand" href="/" aria-label={`${brand} — início`}><span aria-hidden><MarcaOasis size={22} /></span>{brand}</Link>
         <nav className="links" aria-label="Seções">
           <button type="button" onClick={abrirPlanos}>Planos e benefícios</button>
         </nav>
@@ -325,7 +326,7 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
       </main>
       <div className="crowd" aria-hidden="true" />
       <canvas className="fx" aria-hidden="true" />
-      <div className="beacon" aria-hidden="true"><div className="btile"><Palmtree size={28} /></div></div>
+      <div className="beacon" aria-hidden="true"><div className="btile"><MarcaOasis size={38} /></div></div>
       <div className="compose" aria-hidden="true"><div className="cen"><div className="cbox"><span className="lab" /><span className="txt" /><i className="caret" /></div></div></div>
       <p className="rodape"><span>Projeto de TCC, SENAI · Dados públicos do GitHub · Ilustrações Open Peeps (CC0)</span></p>
     </div>

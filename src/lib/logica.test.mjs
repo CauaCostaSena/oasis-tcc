@@ -72,7 +72,7 @@ test("similaridade: igual = 100, sem nada em comum fica baixa, e aponta os ponto
 });
 
 import { diasEntre, nivel, resumoAtividade } from "./atividade.ts";
-import { podeAdministrar, podeVerPasta } from "./visibilidade.ts";
+import { mudancasPastas, podeAdministrar, podeVerPasta } from "./visibilidade.ts";
 import { agrupar, conversao } from "./relatorios.ts";
 
 test("atividade: total, dias ativos, maior sequência, dia e mês mais ativos", () => {
@@ -102,6 +102,20 @@ test("pastas: quem vê e quem administra", () => {
   assert.equal(podeVerPasta({ todos: true, criadorId: 1, membros: [] }, 3), true);
   assert.equal(podeAdministrar(privada, 2), false);
   assert.equal(podeAdministrar({ criadorId: null }, 9), true);
+});
+
+test("pastas do favorito: só mexe nas pastas que o recrutador vê", () => {
+  // está nas pastas 1 (vejo) e 9 (restrita de um colega); vejo 1, 2 e 3; marco 2 e 9
+  const m = mudancasPastas([1, 9], [2, 9], [1, 2, 3]);
+  assert.deepEqual(m.adicionar, [2]);
+  assert.deepEqual(m.remover, [1]);
+  assert.deepEqual(m.restantes, [9]);
+  // id que não vejo não entra, mesmo se vier na lista
+  assert.deepEqual(mudancasPastas([], [7], [1]).adicionar, []);
+  // desmarcar tudo tira só das minhas
+  const tudo = mudancasPastas([1, 9], [], [1]);
+  assert.deepEqual(tudo.remover, [1]);
+  assert.deepEqual(tudo.restantes, [9]);
 });
 
 test("relatórios: agrupa por intervalo e conversão sem base é null", () => {

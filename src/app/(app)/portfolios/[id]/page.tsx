@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { ArrowLeft, AtSign, Briefcase, Building2, ExternalLink, Globe, Link2, Mail, MapPin, MessageSquare, Phone, ThumbsDown, ThumbsUp } from "lucide-react";
 import { AlteradoPor } from "@/components/Avatar";
 import Carregando from "@/components/Carregando";
+import { FrostedFolderLookbook, type FolderSheet } from "@/components/ui/frosted-folder-lookbook";
 import {
   AcoesPortfolio, AdicionarCandidato, BotaoExcluirContato, BotaoExcluirNota, FormContato, FormContatosCandidato, FormNota,
   RemoverCandidato, SeletorResultado,
 } from "@/components/Portfolio";
 import { db } from "@/lib/db";
-import { obterContatosPublicos, obterPerfil, type ContatoPublico, type Perfil } from "@/lib/github";
+import { obterContatosPublicos, obterPerfil, obterRepos, type ContatoPublico, type Perfil } from "@/lib/github";
 import { empresaAtual } from "@/lib/session";
 import { CANAIS, pastasVisiveis, podeAdministrar, RESULTADOS, type Canal, type Resultado } from "@/lib/visibilidade";
 
@@ -72,15 +73,54 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
   const fora = favs.map((f) => f.githubLogin).filter((l) => !logins.includes(l));
   const notasPor = (tipo: string) => portfolio.notas.filter((n) => n.tipo === tipo);
 
+  // Fichas da pasta de plástico: as 4 primeiras; com mais candidatos, a quarta resume o resto.
+  const mostradas = fichas.length > 4 ? fichas.slice(0, 3) : fichas;
+  const linguagens = await Promise.all(
+    mostradas.map(async (f) => {
+      const repos = await obterRepos(f.login).catch(() => []);
+      const conta = new Map<string, number>();
+      for (const r of repos) if (!r.fork && r.linguagem) conta.set(r.linguagem, (conta.get(r.linguagem) ?? 0) + 1);
+      return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Não identificada";
+    }),
+  );
+  const folhas: FolderSheet[] = mostradas.map((f, i) => {
+    const ultimo = contatos.find((c) => c.githubLogin === f.login);
+    return {
+      code: `Candidato ${String(i + 1).padStart(2, "0")}`,
+      title: f.perfil?.nome ?? f.login,
+      detail: `@${f.login}`,
+      linhas: [
+        ["Linguagem", linguagens[i]],
+        ["Cidade", f.perfil?.localizacao ?? "Não informada"],
+      ],
+      selo: ultimo ? (RESULTADOS[ultimo.resultado as Resultado] ?? ultimo.resultado) : "Sem contato ainda",
+      href: `/candidato/${f.login}`,
+    };
+  });
+  if (fichas.length > 4) {
+    folhas.push({ code: "E mais", title: `+${fichas.length - 3} candidatos`, detail: "Veja a lista completa abaixo", linhas: [] });
+  }
+
   return (
     <>
       <Link href={`/favoritos?pasta=${portfolio.pastaId}`} className="btn btn-ghost !px-3">
         <ArrowLeft size={16} /> Pasta {portfolio.pasta.nome}
       </Link>
 
-      <header className="card mt-4 overflow-hidden" style={{ "--cor": portfolio.cor } as React.CSSProperties}>
-        <div className="portfolio-faixa" />
-        <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-end sm:justify-between">
+      <FrostedFolderLookbook
+        className="mt-4"
+        title={portfolio.nome}
+        subtitle={`${logins.length} ${logins.length === 1 ? "candidato" : "candidatos"}`}
+        line={`Pasta ${portfolio.pasta.nome}`}
+        footer={portfolio.criador ? `Por ${portfolio.criador.nome}` : undefined}
+        sheets={folhas}
+        tint={portfolio.cor}
+        abrirApos={450}
+        height="clamp(30rem, 70vh, 40rem)"
+      />
+
+      <header className="mt-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h1 className="break-words text-3xl font-bold sm:text-4xl">{portfolio.nome}</h1>
             <p className="subtitulo mt-2">

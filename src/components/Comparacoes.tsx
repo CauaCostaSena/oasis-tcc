@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { MessageSquarePlus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { comentarComparacao, excluirComentario, excluirComparacao, salvarComparacao } from "@/app/actions/comparacoes";
+import { Pendente } from "@/components/Carregando";
 
 /** Salva a comparação que está na tela; em caso de sucesso a ação já leva para a página dela. */
 export function SalvarComparacao({ logins, metricas }: { logins: string[]; metricas: string[] }) {
@@ -25,7 +26,7 @@ export function SalvarComparacao({ logins, metricas }: { logins: string[]; metri
         <input name="titulo" maxLength={80} placeholder="Título (opcional). Ex.: Vaga mobile pleno" className="field mt-1" />
       </label>
       <button disabled={pendente} aria-busy={pendente} className="btn btn-primary">
-        <Save size={16} /> {pendente ? "Salvando..." : "Salvar comparação"}
+        <Save size={16} /> {pendente ? <Pendente texto="Salvando" /> : "Salvar comparação"}
       </button>
       <p className="w-full text-xs text-muted">
         Fica na aba Comparações, visível a todos os recrutadores da empresa, com seu nome, dia e horário. Só você poderá
@@ -54,7 +55,7 @@ export function ExcluirComparacao({ id }: { id: number }) {
       }}
       className={`btn btn-outline hover:!border-danger hover:!text-danger ${confirmar ? "!border-danger !bg-danger-soft !text-danger" : ""}`}
     >
-      <Trash2 size={16} /> {pendente ? "Excluindo..." : confirmar ? "Clique de novo para excluir" : "Excluir"}
+      <Trash2 size={16} /> {pendente ? <Pendente texto="Excluindo" /> : confirmar ? "Clique de novo para excluir" : "Excluir"}
     </button>
   );
 }
@@ -88,7 +89,7 @@ export function ComentarComparacao({ id }: { id: number }) {
         />
       </label>
       <button disabled={pendente} aria-busy={pendente} className="btn btn-primary">
-        <MessageSquarePlus size={16} /> {pendente ? "Enviando..." : "Comentar"}
+        <MessageSquarePlus size={16} /> {pendente ? <Pendente texto="Enviando" /> : "Comentar"}
       </button>
     </form>
   );
@@ -108,7 +109,7 @@ export function ExcluirComentario({ id }: { id: number }) {
       }
       className="btn btn-ghost !px-2.5 text-xs hover:!bg-danger-soft hover:!text-danger"
     >
-      <Trash2 size={14} /> {pendente ? "Excluindo..." : "Excluir"}
+      <Trash2 size={14} /> {pendente ? <Pendente texto="Excluindo" /> : "Excluir"}
     </button>
   );
 }

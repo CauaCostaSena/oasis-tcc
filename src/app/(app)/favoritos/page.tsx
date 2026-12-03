@@ -5,12 +5,13 @@ import CardCandidato from "@/components/CardCandidato";
 import Carregando from "@/components/Carregando";
 import { NeonCheckbox } from "@/components/Controles";
 import { LimiteSelecao } from "@/components/LimiteSelecao";
-import { MoverPasta, NovaPasta, Pasta, PastaVisual } from "@/components/Pastas";
+import Carimbo, { type DadosCarimbo } from "@/components/Carimbo";
+import { NovaPasta, Pasta, PastaVisual } from "@/components/Pastas";
 import { CapaPortfolio, NovoPortfolio } from "@/components/Portfolio";
 import { db } from "@/lib/db";
 import { obterPerfil, type Perfil } from "@/lib/github";
 import { empresaAtual } from "@/lib/session";
-import { pastasVisiveis, podeAdministrar } from "@/lib/visibilidade";
+import { MOTIVOS_REMOCAO, pastasVisiveis, podeAdministrar, type MotivoRemocao } from "@/lib/visibilidade";
 
 export const metadata = { title: "Favoritos — Oásis" };
 
@@ -29,7 +30,11 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Record<string,
   const empresa = await empresaAtual();
   const eu = empresa.recrutador.id;
   const [favs, pastas] = await Promise.all([
-    db.favorito.findMany({ where: { empresaId: empresa.id }, orderBy: { criadoEm: "desc" } }),
+    db.favorito.findMany({
+      where: { empresaId: empresa.id },
+      orderBy: { criadoEm: "desc" },
+      include: { pastas: { include: { remocao: { include: { recrutador: { select: { id: true, nome: true, fotoEm: true } } } } } } },
+    }),
     db.pasta.findMany({
       where: pastasVisiveis(empresa.id, eu),
       orderBy: { criadoEm: "asc" },
@@ -42,12 +47,30 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Record<string,
 
   // ?pasta=<id> abre uma pasta; id desconhecido (ex.: pasta excluída ou sem acesso) volta para "Todos".
   const aberta = pastas.find((p) => String(p.id) === sp.pasta);
-  const visiveis = aberta ? favs.filter((f) => f.pastaId === aberta.id) : favs;
+  const vejo = new Map(pastas.map((p) => [p.id, p.nome]));
+  const naPasta = (f: (typeof favs)[number], id: number) => f.pastas.some((l) => l.pastaId === id);
+  const visiveis = aberta ? favs.filter((f) => naPasta(f, aberta.id)) : favs;
   const perfis = (await Promise.all(visiveis.map((f) => obterPerfil(f.githubLogin)))).filter(
     (p): p is Perfil => p !== null,
   );
-  const pastaDe = new Map(favs.map((f) => [f.githubLogin, f.pastaId]));
-  const opcoes = pastas.map(({ id, nome }) => ({ id, nome }));
+  const favDe = new Map(favs.map((f) => [f.githubLogin, f]));
+
+  // Carimbo: na pasta aberta, o dela; em "Todos", o primeiro carimbo de uma pasta que eu vejo.
+  const carimbo = (login: string): DadosCarimbo | null => {
+    const l = favDe.get(login)?.pastas.find((x) => x.remocao && vejo.has(x.pastaId) && (!aberta || x.pastaId === aberta.id));
+    if (!l?.remocao) return null;
+    const m = MOTIVOS_REMOCAO[l.remocao.motivo as MotivoRemocao] ?? MOTIVOS_REMOCAO.outro;
+    return {
+      pastaId: l.pastaId,
+      pasta: vejo.get(l.pastaId) ?? "",
+      login,
+      carimbo: m.carimbo,
+      rotulo: m.rotulo,
+      texto: l.remocao.texto,
+      quem: l.remocao.recrutador,
+      quando: l.remocao.criadoEm.toLocaleDateString("pt-BR"),
+    };
+  };
 
   return (
     <>
@@ -61,7 +84,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Record<string,
           </PastaVisual>
         </div>
         {pastas.map((p, i) => {
-          const dentro = favs.filter((f) => f.pastaId === p.id);
+          const dentro = favs.filter((f) => naPasta(f, p.id));
           return (
             <div key={p.id} className="entra" style={{ "--n": i + 1 } as React.CSSProperties}>
               <Pasta
@@ -103,7 +126,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Record<string,
       {perfis.length === 0 ? (
         <div className="card mt-4 flex flex-col items-center gap-3 p-10 text-center">
           <p className="text-muted">
-            {aberta ? "Esta pasta está vazia. Mova um favorito para cá pelo seletor de pasta embaixo do card." : "Nenhum favorito ainda. Salve candidatos na busca para organizá-los aqui."}
+            {aberta
+              ? "Esta pasta está vazia. Para colocar um favorito aqui, clique no marcador do card e marque esta pasta."
+              : "Nenhum favorito ainda. Salve candidatos na busca para organizá-los aqui."}
           </p>
           <Link href={aberta ? "/favoritos" : "/painel"} className="btn btn-outline">
             {aberta ? "Ver todos os favoritos" : "Buscar candidatos"}
@@ -117,20 +142,35 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Record<string,
           {/* Formulário vazio: os checkboxes e o botão o referenciam por `form`, pois os cards já têm formulários. */}
           <form id="comparar" action="/comparar" />
           <LimiteSelecao limite={empresa.plano.limiteComparar} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {perfis.map((p) => (
+            {perfis.map((p) => {
+              const c = carimbo(p.login);
+              const nomes = (favDe.get(p.login)?.pastas ?? []).flatMap((l) => (vejo.has(l.pastaId) ? [vejo.get(l.pastaId)!] : []));
+              return (
               <div key={p.login} className="flex flex-col">
-                <div className="flex-1">
+                <div className="relative flex-1">
                   <CardCandidato p={p} favorito />
+                  {c && <Carimbo c={c} />}
                 </div>
                 <div className="an-fav-rodape">
-                  <MoverPasta login={p.login} pastaId={pastaDe.get(p.login) ?? null} pastas={opcoes} />
+                  <span className="flex min-w-0 flex-1 flex-wrap gap-1" aria-label="Pastas">
+                    {nomes.length ? (
+                      nomes.map((n) => (
+                        <span key={n} className="chip chip-neutro max-w-full truncate !text-[11px]">
+                          {n}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-muted">Sem pasta</span>
+                    )}
+                  </span>
                   <label className="flex min-h-10 shrink-0 cursor-pointer items-center gap-2 text-sm">
                     <NeonCheckbox form="comparar" name="c" value={p.login} />
                     Comparar
                   </label>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </LimiteSelecao>
           <div className="flutuante an-acao mt-6">
             <p className="text-sm text-muted">Selecione os candidatos acima e abra a comparação.</p>

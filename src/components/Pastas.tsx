@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, FolderInput, Lock, MoreHorizontal, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { Check, Lock, MoreHorizontal, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
-import { compartilharPasta, criarPasta, excluirPasta, moverFavorito, renomearPasta, type Compartilhar } from "@/app/actions/pastas";
+import { compartilharPasta, criarPasta, excluirPasta, renomearPasta, type Compartilhar } from "@/app/actions/pastas";
+import { Pendente } from "@/components/Carregando";
 
 // Cores do fundo de cada pasta, escolhidas pelo id para ficarem estáveis.
 const CORES = [
@@ -117,7 +118,7 @@ export function EscolhaCompartilhar({
               <label className="flex min-h-9 cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-[var(--primary)]"
+                  className="caixa"
                   checked={membros.includes(r.id)}
                   onChange={(e) => {
                     const ids = e.target.checked ? [...membros, r.id] : membros.filter((x) => x !== r.id);
@@ -163,7 +164,7 @@ function DialogoCompartilhar({ p, recrutadores, aoFechar }: { p: P; recrutadores
             }
             className="btn btn-primary"
           >
-            {pendente ? "Salvando..." : "Salvar"}
+            {pendente ? <Pendente texto="Salvando" /> : "Salvar"}
           </button>
         </div>
       </div>
@@ -347,60 +348,11 @@ export function NovaPasta({ recrutadores }: { recrutadores: Recrutador[] }) {
               Cancelar
             </button>
             <button disabled={pendente} className="btn btn-primary">
-              {pendente ? "Criando..." : "Criar pasta"}
+              {pendente ? <Pendente texto="Criando" /> : "Criar pasta"}
             </button>
           </div>
         </form>
       </dialog>
     </div>
-  );
-}
-
-/** Seletor "Mover para pasta" de um favorito. */
-export function MoverPasta({
-  login,
-  pastaId,
-  pastas,
-}: {
-  login: string;
-  pastaId: number | null;
-  pastas: { id: number; nome: string }[];
-}) {
-  const [pendente, iniciar] = useTransition();
-  // Está numa pasta que este recrutador não vê: não deixa tirar de lá.
-  if (pastaId !== null && !pastas.some((p) => p.id === pastaId)) {
-    return (
-      <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted">
-        <Lock size={16} className="shrink-0" /> Numa pasta restrita
-      </p>
-    );
-  }
-  return (
-    <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted">
-      <FolderInput size={16} className="shrink-0" />
-      <span className="sr-only">Pasta de @{login}</span>
-      <select
-        name="pasta"
-        value={pastaId ?? ""}
-        disabled={pendente}
-        onChange={(e) => {
-          const id = e.target.value ? Number(e.target.value) : null;
-          iniciar(async () => {
-            const erro = await moverFavorito(login, id);
-            if (erro) toast.error(erro);
-            else if (id) toast.success(`@${login} movido para "${pastas.find((p) => p.id === id)?.nome}".`);
-            else toast.success(`@${login} retirado da pasta.`);
-          });
-        }}
-        className="field !py-1.5"
-      >
-        <option value="">Sem pasta</option>
-        {pastas.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.nome}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Sora } from "next/font/google";
 import { Toaster } from "sonner";
+import AvisosCampo from "@/components/AvisosCampo";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: TEMA }} />
         {children}
         {/* Acima do dock do app (que ocupa o centro de baixo). */}
+        <AvisosCampo />
         <Toaster position="bottom-right" closeButton offset={{ bottom: "7.5rem", right: "1rem" }} mobileOffset={{ bottom: "6.5rem" }} />
       </body>
     </html>

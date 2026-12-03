@@ -16,6 +16,33 @@ export const pastasVisiveis = (empresaId: number, recrutadorId: number) => ({
   OR: [{ todos: true }, { criadorId: recrutadorId }, { membros: { some: { recrutadorId } } }],
 });
 
+/**
+ * O que muda ao salvar a escolha de pastas de um favorito. Só mexe nas pastas que o recrutador vê:
+ * pastas restritas de colegas nunca entram nem saem por aqui.
+ */
+export function mudancasPastas(atuais: number[], escolhidas: number[], visiveis: number[]) {
+  const ver = new Set(visiveis);
+  const tem = new Set(atuais);
+  const quer = new Set(escolhidas.filter((id) => ver.has(id)));
+  return {
+    adicionar: [...quer].filter((id) => !tem.has(id)),
+    remover: atuais.filter((id) => ver.has(id) && !quer.has(id)),
+    // pastas onde o favorito continua e que este recrutador não vê
+    restantes: atuais.filter((id) => !ver.has(id)),
+  };
+}
+
+// Motivos de quem tira um candidato das próprias pastas enquanto ele segue em pastas restritas de colegas.
+// `carimbo` é o texto curto do carimbo vermelho; "organizando" não gera carimbo.
+export const MOTIVOS_REMOCAO = {
+  reprovado: { rotulo: "Entrevistado e não aprovado", carimbo: "Reprovado" },
+  recusou: { rotulo: "Recusou a proposta", carimbo: "Recusou" },
+  sem_resposta: { rotulo: "Não respondeu", carimbo: "Sem resposta" },
+  fora_perfil: { rotulo: "Não combina com a vaga", carimbo: "Fora do perfil" },
+  outro: { rotulo: "Outro motivo", carimbo: "Observação" },
+} as const;
+export type MotivoRemocao = keyof typeof MOTIVOS_REMOCAO;
+
 export const RESULTADOS = {
   sem_resposta: "Sem resposta",
   em_conversa: "Em conversa",

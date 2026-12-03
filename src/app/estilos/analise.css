@@ -15,8 +15,6 @@
   display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; padding: 0.25rem 0.5rem 0.25rem 0.75rem;
   border: 1px solid var(--border); border-radius: var(--r-controle); background: var(--surface);
 }
-.an-fav-rodape select.field { border-color: transparent; background: transparent; padding-left: 0.25rem; }
-.an-fav-rodape select.field:hover:not(:focus) { border-color: var(--border); }
 
 /* Barra de ação que acompanha a rolagem em Favoritos. */
 .an-acao { position: sticky; bottom: calc(var(--dock-altura) + 0.5rem); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }

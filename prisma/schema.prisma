@@ -38,6 +38,7 @@ model Empresa {
   notificacoes Notificacao[]
   contatos   Contato[]
   contatosCandidatos ContatoCandidato[]
+  remocoes   RemocaoFavorito[]
 }
 
 // Pasta para organizar favoritos; excluir a pasta não exclui os favoritos.
@@ -51,7 +52,9 @@ model Pasta {
   criadoEm   DateTime      @default(now())
   empresa    Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   criador    Recrutador?   @relation("PastasCriadas", fields: [criadorId], references: [id], onDelete: SetNull)
-  favoritos  Favorito[]
+  favoritos  FavoritoPasta[]
+  // Coluna antiga Favorito.pastaId (uma pasta por favorito); mantida só para não perder dados.
+  favoritosLegado Favorito[] @relation("FavoritoPastaLegado")
   membros    PastaMembro[]
   portfolios Portfolio[]
 
@@ -174,6 +177,8 @@ model Recrutador {
   empresa    Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   avaliacoes Avaliacao[]
   favoritos  Favorito[]
+  favoritosEmPasta FavoritoPasta[]
+  remocoes   RemocaoFavorito[]
   filtros    FiltroSalvo[]
   comparacoes Comparacao[]
   comentarios ComentarioComparacao[]
@@ -265,14 +270,51 @@ model Favorito {
   empresaId   Int
   githubLogin String
   criadoEm    DateTime @default(now())
-  pastaId     Int?
-  // Quem salvou ou moveu por último
+  // Antiga pasta única: os dados foram copiados para FavoritoPasta. Não usar.
+  pastaLegado Int?     @map("pastaId")
+  // Quem salvou
   recrutadorId Int?
   empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  pasta       Pasta?   @relation(fields: [pastaId], references: [id], onDelete: SetNull)
+  legado      Pasta?   @relation("FavoritoPastaLegado", fields: [pastaLegado], references: [id], onDelete: SetNull)
   recrutador  Recrutador? @relation(fields: [recrutadorId], references: [id], onDelete: SetNull)
+  pastas      FavoritoPasta[]
 
   @@id([empresaId, githubLogin])
+}
+
+// Em quais pastas o favorito está (pode estar em várias). remocaoId = carimbo: um colega tirou o
+// candidato das pastas dele com um motivo, e o dono desta pasta ainda não decidiu se remove ou mantém.
+model FavoritoPasta {
+  empresaId    Int
+  githubLogin  String
+  pastaId      Int
+  recrutadorId Int?
+  remocaoId    Int?
+  criadoEm     DateTime         @default(now())
+  favorito     Favorito         @relation(fields: [empresaId, githubLogin], references: [empresaId, githubLogin], onDelete: Cascade)
+  pasta        Pasta            @relation(fields: [pastaId], references: [id], onDelete: Cascade)
+  recrutador   Recrutador?      @relation(fields: [recrutadorId], references: [id], onDelete: SetNull)
+  remocao      RemocaoFavorito? @relation(fields: [remocaoId], references: [id], onDelete: SetNull)
+
+  @@id([pastaId, empresaId, githubLogin])
+  @@index([empresaId, githubLogin])
+}
+
+// Motivo de quem tirou o candidato das próprias pastas enquanto ele seguia em pastas restritas de colegas.
+// motivo: "reprovado" | "recusou" | "sem_resposta" | "fora_perfil" | "outro"
+model RemocaoFavorito {
+  id           Int             @id @default(autoincrement())
+  empresaId    Int
+  githubLogin  String
+  recrutadorId Int?
+  motivo       String
+  texto        String?         @db.Text
+  criadoEm     DateTime        @default(now())
+  empresa      Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  recrutador   Recrutador?     @relation(fields: [recrutadorId], references: [id], onDelete: SetNull)
+  pastas       FavoritoPasta[]
+
+  @@index([empresaId, githubLogin])
 }
 
 model Avaliacao {

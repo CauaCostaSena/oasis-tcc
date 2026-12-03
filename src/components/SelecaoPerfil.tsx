@@ -2,15 +2,16 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Loader2, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { criarPerfil, escolherPerfil } from "@/app/actions/recrutadores";
+import Spark from "@/components/ui/spark";
 
 type R = { id: number; nome: string };
 
 function Carregando({ texto }: { texto: string }) {
   return (
     <>
-      <Loader2 className="girando" aria-hidden /> {texto}
+      <Spark size={16} /> {texto}
     </>
   );
 }
@@ -32,6 +33,7 @@ function FormPin({ id, nome }: { id: number; nome: string }) {
           type="password"
           inputMode="numeric"
           pattern="\d{4}"
+          title="O PIN tem 4 números."
           maxLength={4}
           placeholder="••••"
           autoComplete="off"
@@ -82,6 +84,7 @@ function FormNovo({ podeCriar, limite }: { podeCriar: boolean; limite: number })
           type="password"
           inputMode="numeric"
           pattern="\d{4}"
+          title="O PIN tem 4 números."
           maxLength={4}
           placeholder="••••"
           autoComplete="new-password"

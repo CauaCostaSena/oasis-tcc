@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import type { Estado } from "@/app/actions/auth";
 import { erroSenha } from "@/lib/senha";
 import BotaoTema from "./BotaoTema";
 import Logo from "./Logo";
 import MedidorSenha from "./MedidorSenha";
+import Spark from "@/components/ui/spark";
 
 type Campo = { name: string; label: string; type?: string; autoComplete?: string; placeholder?: string; medidor?: boolean };
 
@@ -191,7 +192,7 @@ export default function FormularioAuth({
             <button disabled={pendente} className="btn btn-primary w-full !min-h-11">
               {pendente ? (
                 <>
-                  <Loader2 className="girando" aria-hidden /> Aguarde
+                  <Spark size={16} /> Aguarde
                 </>
               ) : (
                 <>
