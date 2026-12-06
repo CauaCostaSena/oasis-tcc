@@ -10,7 +10,7 @@
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
-  </defs>
+  <linearGradient id="oasis-fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="324"><stop offset=".64" stop-color="#fff"/><stop offset=".96" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="oasis-fade-m" maskUnits="userSpaceOnUse" x="-40" y="-40" width="320" height="404"><rect x="-40" y="-40" width="320" height="404" fill="url(#oasis-fade)"/></mask></defs><g mask="url(#oasis-fade-m)">
     <!-- Generator: Sketch 62 (91390) - https://sketch.com -->
     <title>peep-17</title>
     <desc>Created with Sketch.</desc>
@@ -39,4 +39,4 @@
             </g>
         </g>
     </g>
-</svg>
+</g></svg>

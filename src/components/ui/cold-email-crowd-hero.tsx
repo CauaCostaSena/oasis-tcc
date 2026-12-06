@@ -32,11 +32,12 @@ const CSS = `
 .rch{position:relative;width:100%;height:100vh;min-height:900px;overflow:hidden;background:var(--base);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;color-scheme:light}
 .rch a{color:inherit;text-decoration:none}
 .rch .bg{position:absolute;inset:0;overflow:hidden;background:var(--base)}
-.rch .bg i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.18;will-change:transform}
-.rch .b1{left:-14%;top:48%;width:58%;height:84%;background:var(--c1);animation:rch-d1 24s ease-in-out infinite alternate}
-.rch .b2{left:24%;top:58%;width:54%;height:76%;background:var(--c2);animation:rch-d2 28s ease-in-out infinite alternate}
-.rch .b3{right:-16%;top:42%;width:56%;height:88%;background:var(--c3);animation:rch-d3 26s ease-in-out infinite alternate}
-.rch .b4{left:52%;top:52%;width:26%;height:36%;background:var(--c4);animation:rch-d2 20s ease-in-out infinite alternate-reverse}
+/* Manchas já desfocadas pelo próprio degradê: filter:blur(80px) em áreas desse tamanho, se mexendo, derrubava o FPS. */
+.rch .bg i{position:absolute;border-radius:50%;opacity:.3;will-change:transform}
+.rch .b1{left:-24%;top:38%;width:78%;height:104%;background:radial-gradient(closest-side,var(--c1),transparent);animation:rch-d1 24s ease-in-out infinite alternate}
+.rch .b2{left:14%;top:48%;width:74%;height:96%;background:radial-gradient(closest-side,var(--c2),transparent);animation:rch-d2 28s ease-in-out infinite alternate}
+.rch .b3{right:-26%;top:32%;width:76%;height:108%;background:radial-gradient(closest-side,var(--c3),transparent);animation:rch-d3 26s ease-in-out infinite alternate}
+.rch .b4{left:46%;top:46%;width:38%;height:48%;background:radial-gradient(closest-side,var(--c4),transparent);animation:rch-d2 20s ease-in-out infinite alternate-reverse}
 .rch .dome{position:absolute;left:-28%;right:-28%;top:-52%;height:112%;border-radius:50%;background:radial-gradient(closest-side,#fff 64%,rgba(255,255,255,.86) 78%,rgba(255,255,255,0) 100%)}
 .rch .grain{position:absolute;inset:0;width:100%;height:100%;opacity:.06}
 @keyframes rch-d1{to{transform:translate(9%,-7%) scale(1.08)}}
@@ -83,7 +84,7 @@ const CSS = `
 .rch .pw{position:absolute;left:0}
 .rch .pe{width:100%;height:100%;will-change:transform;transform-origin:50% 88%}
 .rch .hp{position:relative;width:100%;height:100%}
-.rch .pw img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;-webkit-mask-image:linear-gradient(#000 64%,transparent 96%);mask-image:linear-gradient(#000 64%,transparent 96%);transition:filter .45s,transform .5s cubic-bezier(.3,1.6,.5,1)}
+.rch .pw img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;transition:filter .45s,transform .5s cubic-bezier(.3,1.6,.5,1)}
 .rch .ok{position:absolute;left:64%;top:8%;width:24px;height:24px;border-radius:50%;background:var(--route);box-shadow:0 0 0 2.5px #fff,0 6px 12px -4px rgba(var(--ac),.6);display:grid;place-items:center;transform:scale(0);transition:transform .45s cubic-bezier(.3,1.7,.5,1)}
 .rch .ok svg{width:13px;height:13px}
 .rch .pw.done .ok{transform:scale(1)}
@@ -129,13 +130,14 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
     const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
-    const fx = $(".fx") as HTMLCanvasElement, g = fx.getContext("2d")!, dpr = Math.min(devicePixelRatio || 1, 2);
+    const fx = $(".fx") as HTMLCanvasElement, g = fx.getContext("2d")!, dpr = Math.min(devicePixelRatio || 1, 1.5);
+    let left = 0;
     let W = root.clientWidth, H = root.clientHeight;
     /* Altura do farol e da multidão vêm do CSS (--by, --top), que muda no celular; k encolhe as pessoas em telas estreitas. */
     let BY = 444, TOP = 540, k = 1;
     const BH = 360;
     const size = () => {
-      W = root.clientWidth; H = root.clientHeight; fx.width = W * dpr; fx.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      W = root.clientWidth; H = root.clientHeight; left = root.getBoundingClientRect().left; fx.width = W * dpr; fx.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
       const cs = getComputedStyle(root); BY = parseFloat(cs.getPropertyValue("--by")) || 444; TOP = parseFloat(cs.getPropertyValue("--top")) || 540; k = Math.max(0.55, Math.min(1, W / 1100));
     };
     size();
@@ -178,6 +180,7 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
     /* textContent (não innerHTML): os textos vêm de `data`, que pode vir de fora */
     const fill = (box: HTMLElement, cls: string, tag: string, text: string) => {
       const t = document.createElement("span"); t.className = `tg ${cls}`; t.textContent = tag; box.replaceChildren(t, document.createTextNode(text));
+      const s = S.find((s) => s.box === box); if (s) s.bw = 0;
     };
     const flip = (s: any) => {
       const d = s.d, set = () => { s.box.className = "tbox reply"; fill(s.box, d.rc, d.rtag, `“${d.reply}”`); };
@@ -206,8 +209,11 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
       p.state = "locked"; p.el.style.zIndex = 200; p.img.style.filter = "none"; p.img.style.transform = `scaleX(${p.dir}) scale(1.07)`;
     }
     const envelope = (x: number, y: number, rot: number, sc: number) => {
-      g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc, sc); g.globalAlpha = 1; g.setLineDash([]); g.shadowColor = al(0.55); g.shadowBlur = 16; g.fillStyle = "#fff"; g.strokeStyle = COL; g.lineWidth = 2; g.lineJoin = "round";
-      g.beginPath(); g.roundRect(-15, -10.5, 30, 21, 4); g.fill(); g.shadowBlur = 0; g.stroke(); g.beginPath(); g.moveTo(-12.5, -7.5); g.lineTo(0, 2.5); g.lineTo(12.5, -7.5); g.stroke(); g.restore();
+      g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc, sc); g.setLineDash([]); g.lineJoin = "round";
+      /* halo em vez de shadowBlur, que é caro no canvas */
+      g.globalAlpha = 0.18; g.fillStyle = COL; g.beginPath(); g.roundRect(-20, -15.5, 40, 31, 9); g.fill();
+      g.globalAlpha = 1; g.fillStyle = "#fff"; g.strokeStyle = COL; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(-15, -10.5, 30, 21, 4); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-12.5, -7.5); g.lineTo(0, 2.5); g.lineTo(12.5, -7.5); g.stroke(); g.restore();
     };
 
     function drawReach(s: any, a: number, now: number, hx: number, hy: number) {
@@ -226,7 +232,7 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
         g.restore();
       }
       if (a >= 2.9 && a < 3.75) { /* the email is thrown along the arc */
-        const u = ease((a - 2.9) / 0.85); g.save(); g.shadowColor = al(0.8); g.shadowBlur = 14;
+        const u = ease((a - 2.9) / 0.85); g.save();
         for (let i = 0; i < 14; i++) { const u1 = u - (0.46 * i) / 14, u0 = u - (0.46 * (i + 1)) / 14; if (u1 <= 0) break; const f = 1 - i / 14; g.globalAlpha = f * 0.22; g.lineWidth = 16 * f; seg(Math.max(0, u0), u1, 3); g.globalAlpha = f * 0.95; g.lineWidth = 6 * f + 1; seg(Math.max(0, u0), u1, 3); }
         g.restore(); const q = B(u), q2 = B(Math.min(1, u + 0.02)), dx = q2[0] - q[0];
         envelope(q[0], q[1], Math.atan2(q2[1] - q[1], Math.abs(dx) || 1e-6) * (dx >= 0 ? 1 : -1) * 0.6, Math.min(1, (a - 2.9) / 0.15));
@@ -239,12 +245,12 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
       if (a >= 5.3 && a < 6) { /* the reply travels back to the inbox */
         const u = 1 - ease((a - 5.3) / 0.7); g.save();
         for (let i = 0; i < 8; i++) { const u0 = u + (0.22 * i) / 8, u1 = u + (0.22 * (i + 1)) / 8; if (u0 >= 1) break; g.globalAlpha = (1 - i / 8) * 0.7; g.lineWidth = 3 * (1 - i / 10); seg(u0, Math.min(1, u1), 3); }
-        const q = B(u); g.globalAlpha = 1; g.shadowColor = al(0.8); g.shadowBlur = 12; g.fillStyle = COL; g.beginPath(); g.arc(q[0], q[1], 6, 0, 6.2832); g.fill(); g.shadowBlur = 0; g.fillStyle = "#fff"; g.beginPath(); g.arc(q[0], q[1], 2.4, 0, 6.2832); g.fill(); g.restore();
+        const q = B(u); g.globalAlpha = 0.25; g.fillStyle = COL; g.beginPath(); g.arc(q[0], q[1], 12, 0, 6.2832); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(q[0], q[1], 6, 0, 6.2832); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(q[0], q[1], 2.4, 0, 6.2832); g.fill(); g.restore();
       }
     }
 
     let mx = 0, tmx = 0;
-    const onMove = (e: PointerEvent) => { tmx = (e.clientX - root.getBoundingClientRect().left) / W - 0.5; };
+    const onMove = (e: PointerEvent) => { tmx = (e.clientX - left) / W - 0.5; };
     addEventListener("pointermove", onMove);
     function tick(now: number, dt: number, draw: boolean) {
       mx += (tmx - mx) * Math.min(1, dt * 4);
@@ -270,14 +276,15 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
           const [hx, hy] = head(p); s.hx = hx; s.ty = hy - p.h * 0.21 - 14;
           let lift = 0; for (const o of S) if (o !== s && o.p && o.t0 < s.t0 && Math.abs(o.hx - hx) < 350 && Math.abs(o.ty - s.ty) < 46) lift = -46; /* two bubbles never sit on each other */
           s.ly += (lift - s.ly) * Math.min(1, dt * 8);
-          const bw = s.box.offsetWidth / 2 + 8, tx = Math.min(Math.max(hx, bw), W - bw); /* balão nunca sai da tela (celular) */
+          if (!s.bw) s.bw = s.box.offsetWidth / 2 + 8; /* medir a cada quadro forçava o navegador a recalcular a página */
+          const bw = s.bw, tx = Math.min(Math.max(hx, bw), W - bw); /* balão nunca sai da tela (celular) */
           s.tip.style.transform = `translate(${tx.toFixed(1)}px,${(s.ty + s.ly).toFixed(1)}px)`; drawReach(s, a, now, hx, hy);
         }
       }
       if (comp) { const L = comp.d.line, n = Math.ceil(Math.min(1, (now - comp.t0) / 0.8) * L.length); if (n !== comp.n) { comp.n = n; ctxt.textContent = L.slice(0, n); } }
     }
 
-    let raf = 0;
+    let raf = 0, io: IntersectionObserver | undefined;
     if (frozen) { /* screenshots and reduced motion: run until an email is in the air, then hold that frame */
       let i = 0; for (; i < 1500; i++) { tick(i / 60, 1 / 60, false); if (i > 420 && S.filter((s) => s.p).length > 1 && S.some((s) => s.p && i / 60 - s.t0 > 3.32 && i / 60 - s.t0 < 3.4)) break; }
       tick(i / 60, 0, true); $(".p1").classList.add("lit");
@@ -287,13 +294,16 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
       animate(btile, { scale: [0, 1] }, { type: "spring", stiffness: 300, damping: 16, delay: 0.6 });
       animate(crowd, { opacity: [0, 1] }, { duration: 0.9 });
       /* frames can come slowly in a busy tab: let the clock catch up so the loop stays in real time */
-      let last = performance.now(), now = 0;
-      const loop = (ms: number) => { const dt = Math.min(0.25, Math.max(0, (ms - last) / 1000)); last = ms; now += dt; tick(now, dt, true); raf = requestAnimationFrame(loop); };
+      let last = performance.now(), now = 0, visivel = true;
+      const loop = (ms: number) => { if (!visivel) { raf = 0; return; } const dt = Math.min(0.25, Math.max(0, (ms - last) / 1000)); last = ms; now += dt; tick(now, dt, true); raf = requestAnimationFrame(loop); };
+      /* fora da tela (rolou para os diferenciais) a multidão para de andar */
+      io = new IntersectionObserver(([e]) => { visivel = e.isIntersecting; if (visivel && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); } });
+      io.observe(root);
       loop(last);
     }
 
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf); ro.disconnect(); io?.disconnect(); removeEventListener("pointermove", onMove);
       S.forEach((s) => s.tip.remove()); crowd.innerHTML = "";
     };
   }, [data]);
@@ -312,6 +322,7 @@ export function ColdEmailCrowdHero({ brand = "Oásis", data = DEFAULT_DATA, clas
       <header className="nav"><div className="in">
         <Link className="brand" href="/" aria-label={`${brand} — início`}><span aria-hidden><MarcaOasis size={22} /></span>{brand}</Link>
         <nav className="links" aria-label="Seções">
+          <a href="#diferenciais">Diferenciais</a>
           <button type="button" onClick={abrirPlanos}>Planos e benefícios</button>
         </nav>
         <div className="acts"><Link className="btn ghost" href="/login">Entrar</Link><Link className="btn pri" href="/cadastro">Cadastrar</Link></div>
