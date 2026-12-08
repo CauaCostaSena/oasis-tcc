@@ -11,9 +11,9 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 
 export default function Pagamento({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-10">
+    <main className="mx-auto w-full max-w-5xl px-6 py-10">
       <h1 className="text-3xl font-bold sm:text-4xl">Pagamento</h1>
-      <p className="subtitulo mt-2">Simulação: nenhum valor é cobrado e os dados do cartão não são guardados (só os 4 últimos números).</p>
+      <p className="subtitulo mt-2">Simulação: nenhum valor é cobrado e do cartão só ficam os 4 últimos números.</p>
       <Suspense fallback={<Carregando />}>
         <Conteudo searchParams={searchParams} />
       </Suspense>

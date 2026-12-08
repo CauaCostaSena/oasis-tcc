@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CreditCard, FileText, QrCode, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -11,11 +12,14 @@ import {
   pagar,
   renomearRecrutador,
   salvarEmailAdmin,
+  type DadosPagamento,
 } from "@/app/actions/admin";
 import { reais } from "@/lib/planos";
 import { campo, useAcao } from "./Configuracoes";
 import EscolhaPlano from "./EscolhaPlano";
 import { Pendente } from "./Carregando";
+import PagamentoPix from "./PagamentoPix";
+import { LiquidCheckout } from "./ui/liquid-glass-checkout";
 
 const PIN = { type: "password", inputMode: "numeric", pattern: "\\d{4}", title: "O PIN tem 4 números.", maxLength: 4, autoComplete: "off" } as const;
 
@@ -160,79 +164,79 @@ export function AgendarPlano({ plano, periodo }: { plano: string; periodo: strin
 
 const METODOS = [
   ["cartao", "Cartão", CreditCard],
-  ["boleto", "Boleto", FileText],
   ["pix", "Pix", QrCode],
+  ["boleto", "Boleto", FileText],
 ] as const;
 
-// Código de exemplo, só para a tela parecer real; não é um código Pix ou boleto válido.
-const PIX_EXEMPLO = "00020126580014BR.GOV.BCB.PIX0136oasis-simulacao-0000-0000-000000005204000053039865802BR5905OASIS6008SALVADOR";
-const BOLETO_EXEMPLO = "00190.00009 01234.567890 12345.678901 1 00000000000000";
+/** Tema atual do site (data-tema no <html>), para o checkout do cartão acompanhar claro/escuro. */
+function useTom(): "light" | "dark" {
+  const [claro, setClaro] = useState(false);
+  useEffect(() => {
+    const html = document.documentElement;
+    const ler = () => setClaro(html.dataset.tema === "claro");
+    ler();
+    const o = new MutationObserver(ler);
+    o.observe(html, { attributes: true, attributeFilter: ["data-tema"] });
+    return () => o.disconnect();
+  }, []);
+  return claro ? "light" : "dark";
+}
 
 export function FormPagamento({ plano, periodo, valor }: { plano: string; periodo: string; valor: number }) {
-  const [estado, acao, pendente] = useActionState(pagar, undefined);
+  const router = useRouter();
+  const tom = useTom();
   const [metodo, setMetodo] = useState<(typeof METODOS)[number][0]>("cartao");
-  useEffect(() => {
-    if (estado?.erro) toast.error(estado.erro);
-  }, [estado]);
+  const [pendente, setPendente] = useState(false);
+
+  /** Manda para o servidor; erro vira exceção (a tela mostra "recusado"), sucesso vai para o plano depois da animação. */
+  const concluir = async (extra: Partial<DadosPagamento> = {}) => {
+    const erro = await pagar({ plano, periodo, metodo, ...extra });
+    if (erro) throw new Error(erro);
+    setTimeout(() => router.push("/admin/plano?pago=1"), 1600);
+  };
 
   return (
-    <form action={acao} className="space-y-5">
-      <input type="hidden" name="plano" value={plano} />
-      <input type="hidden" name="periodo" value={periodo} />
-      <fieldset>
-        <legend className="block text-sm font-medium">Forma de pagamento</legend>
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {METODOS.map(([m, rotulo, Icone]) => (
-            <label key={m} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-              <input type="radio" name="metodo" value={m} checked={metodo === m} onChange={() => setMetodo(m)} className="radio" />
-              <Icone size={16} /> {rotulo}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+    <div className="space-y-6">
+      <div role="radiogroup" aria-label="Forma de pagamento" className="grid grid-cols-3 gap-2">
+        {METODOS.map(([m, rotulo, Icone]) => (
+          <label key={m} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary">
+            <input type="radio" name="metodo" value={m} checked={metodo === m} onChange={() => setMetodo(m)} className="sr-only" />
+            <Icone size={16} /> {rotulo}
+          </label>
+        ))}
+      </div>
 
       {metodo === "cartao" && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm font-medium sm:col-span-2">
-            Número do cartão
-            <input name="numero" required inputMode="numeric" autoComplete="off" placeholder="0000 0000 0000 0000" maxLength={23} className="field mt-1 font-mono" />
-          </label>
-          <label className="block text-sm font-medium sm:col-span-2">
-            Nome impresso no cartão
-            <input name="titular" required minLength={3} autoComplete="off" className="field mt-1" />
-          </label>
-          <label className="block text-sm font-medium">
-            Validade
-            <input name="validade" required placeholder="MM/AA" pattern="\d{2}/\d{2}" title="Use MM/AA, por exemplo 08/29." maxLength={5} autoComplete="off" className="field mt-1 font-mono" />
-          </label>
-          <label className="block text-sm font-medium">
-            CVV
-            <input name="cvv" required inputMode="numeric" pattern="\d{3,4}" title="3 ou 4 números." maxLength={4} autoComplete="off" className="field mt-1 font-mono" />
-          </label>
-        </div>
+        <LiquidCheckout
+          amount={valor / 100}
+          merchant={`Oásis · ${plano}`}
+          tone={tom}
+          note="Simulação · use o cartão de teste 4242 4242 4242 4242"
+          onPay={(c) => concluir({ numero: c.number, titular: c.name, validade: c.expiry, cvv: c.cvc })}
+        />
       )}
+      {metodo === "pix" && <PagamentoPix valor={valor} onPagar={concluir} />}
       {metodo === "boleto" && (
-        <div className="card bg-surface-2 p-4 text-sm">
-          <p className="text-muted">Linha digitável (exemplo)</p>
-          <p className="num mt-1 break-all font-mono">{BOLETO_EXEMPLO}</p>
-          <p className="mt-2 text-xs text-muted">Numa cobrança real o plano começaria quando o banco confirmasse o pagamento.</p>
+        <div className="space-y-4">
+          <p className="text-sm text-muted">Na simulação o boleto não é gerado: ao confirmar, o plano começa na hora.</p>
+          <button
+            type="button"
+            disabled={pendente}
+            onClick={async () => {
+              setPendente(true);
+              try {
+                await concluir();
+              } catch (e) {
+                toast.error((e as Error).message);
+                setPendente(false);
+              }
+            }}
+            className="btn btn-primary w-full !min-h-11"
+          >
+            {pendente ? <Pendente texto="Processando" /> : `Simular pagamento de ${reais(valor)}`}
+          </button>
         </div>
       )}
-      {metodo === "pix" && (
-        <div className="card bg-surface-2 p-4 text-sm">
-          <p className="text-muted">Pix copia e cola (exemplo)</p>
-          <p className="num mt-1 break-all font-mono text-xs">{PIX_EXEMPLO}</p>
-        </div>
-      )}
-
-      {estado?.erro && (
-        <p role="alert" className="alerta">
-          {estado.erro}
-        </p>
-      )}
-      <button disabled={pendente} className="btn btn-primary w-full !min-h-11">
-        {pendente ? <Pendente texto="Processando" /> : `Simular pagamento de ${reais(valor)}`}
-      </button>
-    </form>
+    </div>
   );
 }

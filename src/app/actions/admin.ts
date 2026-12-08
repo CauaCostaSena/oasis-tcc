@@ -2,7 +2,6 @@
 
 import bcrypt from "bcryptjs";
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { cartaoValido, ehPeriodo, ehPlano, pago, precoCentavos, somarPeriodo, validadeOk } from "@/lib/planos";
 import { erroSenha } from "@/lib/senha";
@@ -127,28 +126,29 @@ export async function agendarPlano(plano: string, periodo: string): Promise<stri
   refresh();
 }
 
-export type EstadoPagamento = { erro?: string } | undefined;
+export type DadosPagamento = { plano: string; periodo: string; metodo: string; numero?: string; titular?: string; validade?: string; cvv?: string };
 
-/** Pagamento simulado: confere os dados como uma loja faria, mas nada é cobrado nem guardado além do final do cartão. */
-export async function pagar(_: EstadoPagamento, f: FormData): Promise<EstadoPagamento> {
+/**
+ * Pagamento simulado: confere os dados como uma loja faria, mas nada é cobrado nem guardado além do final do cartão.
+ * Devolve o erro, ou undefined quando aprovou (a tela anima o sucesso e vai para /admin/plano?pago=1).
+ */
+export async function pagar(d: DadosPagamento): Promise<string | undefined> {
   const empresa = await adminAtual();
-  const plano = String(f.get("plano") ?? "");
-  const periodo = String(f.get("periodo") ?? "");
-  const metodo = String(f.get("metodo") ?? "");
-  if (!ehPlano(plano) || !ehPeriodo(periodo) || !pago(plano)) return { erro: "Plano inválido." };
-  if (empresa.planoAte && empresa.planoAte > new Date()) return { erro: "Já existe um plano pago em andamento. Agende a troca na tela do plano." };
+  const { plano, periodo, metodo } = d;
+  if (!ehPlano(plano) || !ehPeriodo(periodo) || !pago(plano)) return "Plano inválido.";
+  if (empresa.planoAte && empresa.planoAte > new Date()) return "Já existe um plano pago em andamento. Agende a troca na tela do plano.";
 
   let detalhe: string;
   if (metodo === "cartao") {
-    const numero = String(f.get("numero") ?? "").replace(/\D/g, "");
-    if (!cartaoValido(numero)) return { erro: "Número do cartão inválido." };
-    if (String(f.get("titular") ?? "").trim().length < 3) return { erro: "Informe o nome impresso no cartão." };
-    if (!validadeOk(String(f.get("validade") ?? ""))) return { erro: "Validade inválida ou vencida (use MM/AA)." };
-    if (!/^\d{3,4}$/.test(String(f.get("cvv") ?? ""))) return { erro: "CVV inválido." };
+    const numero = String(d.numero ?? "").replace(/\D/g, "");
+    if (!cartaoValido(numero)) return "Número do cartão inválido.";
+    if (String(d.titular ?? "").trim().length < 3) return "Informe o nome impresso no cartão.";
+    if (!validadeOk(String(d.validade ?? ""))) return "Validade inválida ou vencida (use MM/AA).";
+    if (!/^\d{3,4}$/.test(String(d.cvv ?? ""))) return "CVV inválido.";
     detalhe = `final ${numero.slice(-4)}`;
   } else if (metodo === "boleto" || metodo === "pix") {
     detalhe = metodo === "boleto" ? "boleto" : "Pix";
-  } else return { erro: "Escolha a forma de pagamento." };
+  } else return "Escolha a forma de pagamento.";
 
   const agora = new Date();
   const alvo = await db.plano.findUniqueOrThrow({ where: { nome: plano } });
@@ -159,5 +159,4 @@ export async function pagar(_: EstadoPagamento, f: FormData): Promise<EstadoPaga
       data: { planoId: alvo.id, periodo, planoAte: somarPeriodo(agora, periodo), proximoPlanoId: null, proximoPeriodo: null },
     }),
   ]);
-  redirect("/admin/plano?pago=1");
 }
