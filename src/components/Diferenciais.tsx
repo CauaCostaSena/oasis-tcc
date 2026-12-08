@@ -92,7 +92,7 @@ export default function Diferenciais() {
             </div>
           </Cartao>
         </div>
-        <p className="dif-nota">Telas com dados fictícios, só para ilustrar.</p>
+        <p className="dif-nota">Telas com dados fictícios, só para ilustrar. <Link href="/privacidade">Política de privacidade</Link></p>
 
         <div className="dif-cta">
           <div>

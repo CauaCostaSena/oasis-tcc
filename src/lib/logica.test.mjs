@@ -138,3 +138,35 @@ test("senha: força pelas regras cumpridas e o servidor exige todas", () => {
   assert.equal(erroSenha("Abcdefg1!"), undefined);
   assert.ok(erroSenha("Aa1!" + "x".repeat(80))); // limite do bcrypt
 });
+
+import { cartaoValido, precoCentavos, somarPeriodo, validadeOk, vencer } from "./planos.ts";
+
+test("planos: preços, anual com 20% e soma de período sem pular mês", () => {
+  assert.equal(precoCentavos("Profissional", "mensal"), 12990);
+  assert.equal(precoCentavos("Empresarial", "anual"), 191990); // 199,99 x 12 x 0,8
+  assert.equal(precoCentavos("Gratuito", "anual"), 0);
+  assert.equal(somarPeriodo(new Date(2026, 0, 31), "mensal").getDate(), 28); // 31/01 -> 28/02
+  assert.equal(somarPeriodo(new Date(2026, 4, 10), "anual").getFullYear(), 2027);
+});
+
+test("planos: cartão de teste e validade", () => {
+  assert.ok(cartaoValido("4242 4242 4242 4242"));
+  assert.ok(!cartaoValido("4242 4242 4242 4241"));
+  assert.ok(validadeOk("12/30", HOJE));
+  assert.ok(!validadeOk("10/26", HOJE));
+  assert.ok(!validadeOk("13/30", HOJE));
+});
+
+test("planos: vencimento renova, troca o agendado ou volta ao Gratuito", () => {
+  const ate = new Date(2026, 9, 14); // venceu em 14/10, hoje é 14/11
+  const renova = vencer({ plano: "Profissional", periodo: "mensal", planoAte: ate, proximo: null }, HOJE);
+  assert.equal(renova.cobrancas.length, 2); // 14/10 e 14/11
+  assert.equal(renova.assinatura.planoAte?.getMonth(), 11);
+  const troca = vencer({ plano: "Profissional", periodo: "mensal", planoAte: new Date(2026, 10, 1), proximo: { plano: "Empresarial", periodo: "anual" } }, HOJE);
+  assert.equal(troca.assinatura.plano, "Empresarial");
+  assert.equal(troca.cobrancas[0].valorCentavos, 191990);
+  const cancela = vencer({ plano: "Empresarial", periodo: "anual", planoAte: new Date(2026, 10, 1), proximo: { plano: "Gratuito", periodo: "mensal" } }, HOJE);
+  assert.deepEqual([cancela.assinatura.plano, cancela.cobrancas.length], ["Gratuito", 0]);
+  const emDia = vencer({ plano: "Profissional", periodo: "anual", planoAte: new Date(2027, 0, 1), proximo: null }, HOJE);
+  assert.equal(emDia.cobrancas.length, 0);
+});

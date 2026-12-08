@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Carregando from "@/components/Carregando";
-import { EscolhaTema, FormEmpresa, FormFoto, FormNome, FormPin, FormSenha, SwitchAvisos } from "@/components/Configuracoes";
+import { EscolhaTema, FormCriarAdmin, FormFoto, FormNome, FormPin, SwitchAvisos } from "@/components/Configuracoes";
 import { empresaAtual } from "@/lib/session";
 
 export const metadata = { title: "Configurações — Oásis" };
@@ -9,7 +9,7 @@ export default function Configuracoes() {
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-10">
       <h1 className="text-3xl font-bold sm:text-4xl">Configurações</h1>
-      <p className="subtitulo mt-2">Seu perfil, os dados da empresa, a aparência e os avisos.</p>
+      <p className="subtitulo mt-2">Seu perfil, a aparência e os avisos.</p>
       <Suspense fallback={<Carregando />}>
         <Conteudo />
       </Suspense>
@@ -41,12 +41,11 @@ async function Conteudo() {
         </div>
       </Secao>
 
-      <Secao titulo="Empresa" descricao="Vale para todos os recrutadores. Mudanças pedem a senha da empresa.">
-        <FormEmpresa nome={empresa.nome} email={empresa.email} />
-        <div className="border-t border-border pt-6">
-          <FormSenha />
-        </div>
-      </Secao>
+      {!empresa.adminEmail && (
+        <Secao titulo="Administrador" descricao="Dados da empresa, plano, recrutadores e relatórios agora ficam com o administrador. Esta conta ainda não tem um.">
+          <FormCriarAdmin />
+        </Secao>
+      )}
 
       <Secao titulo="Aparência" descricao="Fica salvo neste navegador. O botão do topo também troca entre claro e escuro.">
         <EscolhaTema />

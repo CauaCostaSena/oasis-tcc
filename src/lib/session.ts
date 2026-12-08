@@ -4,9 +4,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { db } from "./db";
+import { sincronizarAssinatura } from "./assinatura";
 
 const COOKIE = "oasis_sessao";
 const COOKIE_PERFIL = "oasis_recrutador";
+const COOKIE_ADMIN = "oasis_admin";
 const DURACAO_S = 60 * 60 * 24 * 7;
 
 const assinar = (v: string) =>
@@ -53,17 +55,34 @@ export async function encerrarSessao() {
   c.delete(COOKIE_PERFIL);
 }
 
+export const criarSessaoAdmin = (empresaId: number) => gravar(COOKIE_ADMIN, empresaId);
+export async function encerrarSessaoAdmin() {
+  (await cookies()).delete(COOKIE_ADMIN);
+}
+
+const COM_PLANO = { plano: true, proximoPlano: true, recrutadores: { orderBy: { id: "asc" } } } as const;
+
+/** Lê a empresa e aplica o vencimento do plano antes (renova, troca ou volta ao Gratuito). */
+async function empresaComPlano(id: number) {
+  const e = await db.empresa.findUnique({ where: { id }, include: COM_PLANO });
+  if (e && (await sincronizarAssinatura(e))) return db.empresa.findUnique({ where: { id }, include: COM_PLANO });
+  return e;
+}
+
+/** Empresa do administrador logado; sem sessão de administrador, vai para /admin/entrar. */
+export async function adminAtual() {
+  const id = await ler(COOKIE_ADMIN);
+  const empresa = id && (await empresaComPlano(id));
+  if (!empresa || !empresa.adminEmail) redirect("/admin/entrar");
+  return empresa;
+}
+
 export const empresaIdAtual = () => ler(COOKIE);
 
 /** Empresa logada (sem exigir perfil); sem sessão válida, redireciona para o login. */
 export async function empresaSemPerfil() {
   const id = await empresaIdAtual();
-  const empresa =
-    id &&
-    (await db.empresa.findUnique({
-      where: { id },
-      include: { plano: true, recrutadores: { orderBy: { id: "asc" } } },
-    }));
+  const empresa = id && (await empresaComPlano(id));
   if (!empresa) redirect("/login");
   return empresa;
 }

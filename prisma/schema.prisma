@@ -17,6 +17,7 @@ model Plano {
   // Quantos candidatos cabem numa comparação
   limiteComparar  Int       @default(2)
   empresas        Empresa[]
+  agendadoPor     Empresa[] @relation("ProximoPlano")
 }
 
 // Uma conta por empresa; os recrutadores compartilham o mesmo login.
@@ -28,6 +29,17 @@ model Empresa {
   senhaHash  String
   planoId    Int
   plano      Plano       @relation(fields: [planoId], references: [id])
+  // Acesso do administrador (gestores): separado do e-mail e senha que os recrutadores usam.
+  adminEmail     String?  @unique
+  adminSenhaHash String?
+  // Assinatura simulada: "mensal" ou "anual"; pago até planoAte (null no Gratuito).
+  periodo        String?
+  planoAte       DateTime?
+  // O que entra quando planoAte vence; null = renova o mesmo. Cancelar = agendar o Gratuito.
+  proximoPlanoId Int?
+  proximoPlano   Plano?   @relation("ProximoPlano", fields: [proximoPlanoId], references: [id])
+  proximoPeriodo String?
+  pagamentos     Pagamento[]
   criadoEm   DateTime    @default(now())
   favoritos  Favorito[]
   avaliacoes Avaliacao[]
@@ -356,4 +368,21 @@ model PerfilCache {
   githubLogin  String   @id
   dados        Json
   atualizadoEm DateTime @updatedAt
+}
+
+// Pagamento simulado (nada é cobrado). Do cartão só guarda os 4 últimos números.
+model Pagamento {
+  id         Int      @id @default(autoincrement())
+  empresaId  Int
+  plano      String
+  periodo    String
+  valorCentavos Int
+  // "cartao", "boleto" ou "pix"
+  metodo     String
+  detalhe    String?
+  renovacao  Boolean  @default(false)
+  criadoEm   DateTime @default(now())
+  empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
 }

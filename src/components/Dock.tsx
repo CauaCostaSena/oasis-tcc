@@ -661,64 +661,6 @@ function SlidersIcon() {
 
 // Ícones feitos para o Oásis no mesmo molde (concha, sombra embutida, borda de luz).
 
-/** Relatórios: folha de papel com gráfico de barras e linha de tendência. */
-function PaperChartIcon() {
-  const uid = useId().replace(/:/g, '');
-
-  return (
-    <SquircleShell
-      uid={uid}
-      topColor="#18a891"
-      midColor="#0d7466"
-      bottomColor="#06433b"
-      rimColor="rgba(160, 255, 232, 0.62)"
-    >
-      <defs>
-        <linearGradient id={`${uid}-paper`} x1="0" y1="0" x2="0.85" y2="1">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="55%" stopColor="#e3f1ee" />
-          <stop offset="100%" stopColor="#b9d6d0" />
-        </linearGradient>
-        <linearGradient id={`${uid}-bar`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#21c4a8" />
-          <stop offset="100%" stopColor="#0b7a6a" />
-        </linearGradient>
-      </defs>
-
-      <g className="dock-chart-sheet">
-        <path d="M 31 26 H 78 L 92 40 V 97 C 92 100 90 102 87 102 H 31 C 28 102 26 100 26 97 V 31 C 26 28 28 26 31 26 Z" fill="#022a24" fillOpacity="0.45" />
-        <path
-          d="M 31 22 H 78 L 92 36 V 93 C 92 96 90 98 87 98 H 31 C 28 98 26 96 26 93 V 27 C 26 24 28 22 31 22 Z"
-          fill={`url(#${uid}-paper)`}
-          stroke="rgba(255,255,255,0.7)"
-          strokeWidth="1.2"
-        />
-        <path d="M 78 22 V 32 C 78 34.5 79.5 36 82 36 H 92 Z" fill="#cfe5e0" stroke="rgba(255,255,255,0.8)" strokeWidth="0.9" />
-
-        <rect x="34" y="30" width="26" height="4" rx="2" fill="#0d7466" fillOpacity="0.55" />
-        <line x1="34" y1="87" x2="84" y2="87" stroke="#7aa9a0" strokeWidth="1.4" strokeLinecap="round" />
-
-        <rect className="dock-chart-bar dock-chart-bar-1" x="36" y="68" width="8" height="19" rx="2" fill={`url(#${uid}-bar)`} />
-        <rect className="dock-chart-bar dock-chart-bar-2" x="48" y="58" width="8" height="29" rx="2" fill={`url(#${uid}-bar)`} />
-        <rect className="dock-chart-bar dock-chart-bar-3" x="60" y="63" width="8" height="24" rx="2" fill={`url(#${uid}-bar)`} />
-        <rect className="dock-chart-bar dock-chart-bar-4" x="72" y="48" width="8" height="39" rx="2" fill={`url(#${uid}-bar)`} />
-
-        <polyline
-          className="dock-chart-line"
-          points="40,58 52,47 64,53 76,38"
-          fill="none"
-          stroke="#f59e0b"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength="100"
-        />
-        <circle className="dock-chart-dot" cx="76" cy="38" r="3.2" fill="#fff7e0" stroke="#f59e0b" strokeWidth="1.6" />
-      </g>
-    </SquircleShell>
-  );
-}
-
 /** Equipe: três pessoas, a da frente maior. */
 function TeamIcon() {
   const uid = useId().replace(/:/g, '');
@@ -773,7 +715,6 @@ const ITENS: [string, string, () => React.ReactElement, string[]][] = [
   ["/semelhantes", "Semelhantes", FountainPenIcon, []],
   ["/historico", "Histórico", NotebookPencilIcon, []],
   ["/equipe", "Equipe", TeamIcon, []],
-  ["/relatorios", "Relatórios", PaperChartIcon, []],
   ["/configuracoes", "Configurações", SlidersIcon, []],
 ];
 

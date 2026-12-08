@@ -10,8 +10,10 @@ import BotaoTema from "./BotaoTema";
 import Logo from "./Logo";
 import MedidorSenha from "./MedidorSenha";
 import Spark from "@/components/ui/spark";
+import EscolhaPlano from "./EscolhaPlano";
 
-type Campo = { name: string; label: string; type?: string; autoComplete?: string; placeholder?: string; medidor?: boolean };
+// `grupo` abre uma seção com título antes do campo (ex.: acesso do administrador no cadastro).
+type Campo = { name: string; label: string; type?: string; autoComplete?: string; placeholder?: string; medidor?: boolean; grupo?: { titulo: string; texto: string } };
 
 const ID_ERRO = "erro-auth";
 
@@ -117,6 +119,8 @@ export default function FormularioAuth({
   campos,
   botao,
   rodape,
+  planos,
+  outroAcesso,
 }: {
   titulo: string;
   subtitulo: string;
@@ -124,6 +128,8 @@ export default function FormularioAuth({
   campos: Campo[];
   botao: string;
   rodape: { texto: string; link: string; href: string };
+  planos?: boolean;
+  outroAcesso?: { texto: string; href: string };
 }) {
   const [estado, formAction, pendente] = useActionState(acao, undefined);
   const form = useRef<HTMLFormElement>(null);
@@ -180,8 +186,22 @@ export default function FormularioAuth({
 
           <form ref={form} action={formAction} aria-busy={pendente} className="mt-8 space-y-5">
             {campos.map((c) => (
-              <CampoTexto key={c.name} c={c} valor={estado?.valores?.[c.name]} comErro={!!estado?.erro} />
+              <div key={c.name} className="space-y-5">
+                {c.grupo && (
+                  <div className="border-t border-border pt-5">
+                    <p className="font-semibold">{c.grupo.titulo}</p>
+                    <p className="mt-1 text-xs text-muted">{c.grupo.texto}</p>
+                  </div>
+                )}
+                <CampoTexto c={c} valor={estado?.valores?.[c.name]} comErro={!!estado?.erro} />
+              </div>
             ))}
+
+            {planos && (
+              <div className="border-t border-border pt-5">
+                <EscolhaPlano key={estado?.valores?.plano} plano={estado?.valores?.plano} periodo={estado?.valores?.periodo} />
+              </div>
+            )}
 
             {estado?.erro && (
               <p id={ID_ERRO} role="alert" className="alerta">
@@ -206,6 +226,18 @@ export default function FormularioAuth({
             {rodape.texto}{" "}
             <Link href={rodape.href} className="font-semibold text-primary hover:underline">
               {rodape.link}
+            </Link>
+          </p>
+          {outroAcesso && (
+            <p className="mt-2 text-sm">
+              <Link href={outroAcesso.href} className="text-muted hover:text-primary hover:underline">
+                {outroAcesso.texto}
+              </Link>
+            </p>
+          )}
+          <p className="mt-6 text-xs">
+            <Link href="/privacidade" className="text-muted hover:text-primary hover:underline">
+              Política de privacidade
             </Link>
           </p>
         </div>

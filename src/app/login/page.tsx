@@ -16,6 +16,7 @@ export default function Login() {
         { name: "senha", label: "Senha", type: "password", autoComplete: "current-password" },
       ]}
       rodape={{ texto: "Ainda não tem conta?", link: "Cadastrar empresa", href: "/cadastro" }}
+      outroAcesso={{ texto: "Sou administrador da empresa", href: "/admin/entrar" }}
     />
   );
 }

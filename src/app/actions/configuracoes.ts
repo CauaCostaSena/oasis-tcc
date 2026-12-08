@@ -51,27 +51,21 @@ export async function salvarAvisos(ligado: boolean): Promise<undefined> {
   refresh();
 }
 
-/** Nome e e-mail da empresa: valem para todos os recrutadores, então pedem a senha da empresa. */
-export async function salvarEmpresa(nome: string, email: string, senha: string): Promise<string | undefined> {
+/** Só para contas criadas antes do acesso do administrador existir; depois disso o administrador cuida de tudo. */
+export async function criarAcessoAdmin(email: string, adminSenha: string, senha: string): Promise<string | undefined> {
   const empresa = await empresaAtual();
-  const n = nome.trim();
+  if (empresa.adminEmail) return "Esta empresa já tem administrador.";
   const e = email.trim().toLowerCase();
-  if (n.length < 2) return "Informe o nome da empresa.";
   if (!/^\S+@\S+\.\S+$/.test(e)) return "E-mail inválido.";
+  const fraca = erroSenha(adminSenha);
+  if (fraca) return fraca;
   if (!(await bcrypt.compare(senha, empresa.senhaHash))) return "Senha da empresa incorreta.";
+  if (adminSenha === senha) return "Use uma senha de administrador diferente da senha da empresa.";
   try {
-    await db.empresa.update({ where: { id: empresa.id }, data: { nome: n, email: e } });
+    await db.empresa.update({ where: { id: empresa.id }, data: { adminEmail: e, adminSenhaHash: await bcrypt.hash(adminSenha, 10) } });
   } catch (err) {
-    if ((err as { code?: string }).code === "P2002") return "Já existe uma empresa com esse e-mail.";
+    if ((err as { code?: string }).code === "P2002") return "Esse e-mail já é de outro administrador.";
     throw err;
   }
   refresh();
-}
-
-export async function trocarSenha(atual: string, nova: string): Promise<string | undefined> {
-  const empresa = await empresaAtual();
-  if (!(await bcrypt.compare(atual, empresa.senhaHash))) return "Senha atual incorreta.";
-  const fraca = erroSenha(nova);
-  if (fraca) return fraca;
-  await db.empresa.update({ where: { id: empresa.id }, data: { senhaHash: await bcrypt.hash(nova, 10) } });
 }

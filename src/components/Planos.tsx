@@ -5,15 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Check } from "lucide-react";
 
-// Valores e limites provisórios. Anual = 12 meses com 20% de desconto.
-const PLANOS = [
-  { nome: "Gratuito", mensal: 0, itens: ["20 buscas por mês", "10 favoritos", "2 perfis de recrutador", "Comparação de até 2 candidatos"] },
-  { nome: "Profissional", mensal: 149, destaque: true, itens: ["200 buscas por mês", "100 favoritos", "10 perfis de recrutador", "Comparação de até 4 candidatos"] },
-  { nome: "Empresarial", mensal: 499, itens: ["Buscas ilimitadas", "Favoritos ilimitados", "Perfis de recrutador ilimitados", "Comparação de até 6 candidatos", "Suporte prioritário"] },
-];
+import { PLANOS as DADOS, precoCentavos, reais, type NomePlano } from "@/lib/planos";
 
-const anual = (m: number) => Math.round(m * 12 * 0.8);
-const reais = (n: number) => n.toLocaleString("pt-BR");
+// Valores provisórios (em src/lib/planos.ts). Anual = 12 meses com 20% de desconto.
+const PLANOS = (Object.keys(DADOS) as NomePlano[]).map((nome) => ({ nome, mensal: DADOS[nome].mensalCentavos, itens: DADOS[nome].itens, destaque: nome === "Profissional" }));
 
 // Conta do valor antigo até o novo em ~600 ms; sem movimento para quem prefere menos animação.
 function Valor({ alvo }: { alvo: number }) {
@@ -37,7 +32,7 @@ function Valor({ alvo }: { alvo: number }) {
     return () => cancelAnimationFrame(raf);
   }, [alvo]);
 
-  return <span className="tabular-nums">R$ {reais(v)}</span>;
+  return <span className="tabular-nums">{reais(v)}</span>;
 }
 
 export default function Planos() {
@@ -74,7 +69,7 @@ export default function Planos() {
                 {p.destaque && <span className="chip">Popular</span>}
               </h3>
               <p className="display mt-3 text-4xl font-bold">
-                <Valor alvo={ano ? anual(p.mensal) : p.mensal} />
+                <Valor alvo={precoCentavos(p.nome, ano ? "anual" : "mensal")} />
                 <span className="ml-1 font-sans text-sm font-normal text-muted">{p.mensal === 0 ? "" : ano ? "/ano" : "/mês"}</span>
               </p>
               <ul className="mt-6 flex-1 space-y-3 text-sm text-muted">

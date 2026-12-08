@@ -1,14 +1,13 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { Info } from "lucide-react";
+import { ExternalLink, Info } from "lucide-react";
 import Carregando from "@/components/Carregando";
 import { NeonCheckbox } from "@/components/Controles";
 import { db } from "@/lib/db";
 import { agrupar, conversao, passoDoPeriodo, PERIODOS, type Periodo } from "@/lib/relatorios";
-import { empresaAtual } from "@/lib/session";
+import { adminAtual } from "@/lib/session";
 import { RESULTADOS, type Resultado } from "@/lib/visibilidade";
 
-export const metadata = { title: "Relatórios — Oásis" };
+export const metadata = { title: "Relatórios — Administração Oásis" };
 
 // Cada série tem cor fixa (não muda quando outra é desligada).
 const SERIES = {
@@ -35,7 +34,7 @@ const lista = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? 
 
 async function Conteudo({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const empresa = await empresaAtual();
+  const empresa = await adminAtual();
   const periodo: Periodo = (typeof sp.p === "string" && sp.p in PERIODOS ? sp.p : "90") as Periodo;
   const dias = PERIODOS[periodo];
   const rec = empresa.recrutadores.find((r) => String(r.id) === sp.r);
@@ -48,8 +47,27 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
   const [buscas, salvos, contatos] = await Promise.all([
     db.busca.findMany({ where: filtro, select: { criadoEm: true, recrutadorId: true } }),
     db.favorito.findMany({ where: filtro, select: { criadoEm: true, recrutadorId: true } }),
-    db.contato.findMany({ where: filtro, include: { recrutador: true }, orderBy: { criadoEm: "desc" } }),
+    db.contato.findMany({ where: filtro, include: { recrutador: true, alteradoPor: true }, orderBy: { criadoEm: "desc" } }),
   ]);
+
+  // Resumo de hoje e dos últimos 7 dias (não depende do período escolhido).
+  const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  const semana = new Date(hoje.getTime() - 6 * 86_400_000);
+  const recente = { empresaId: empresa.id, criadoEm: { gte: semana }, ...(rec ? { recrutadorId: rec.id } : {}) };
+  const [buscas7, salvos7, contatos7, nasPastas] = await Promise.all([
+    db.busca.findMany({ where: recente, select: { criadoEm: true } }),
+    db.favorito.findMany({ where: recente, select: { criadoEm: true } }),
+    db.contato.findMany({ where: recente, select: { criadoEm: true, resultado: true } }),
+    // Candidatos que cada recrutador colocou nas pastas (sem os tirados com carimbo).
+    db.favoritoPasta.groupBy({ by: ["recrutadorId"], where: { empresaId: empresa.id, remocaoId: null }, _count: { _all: true } }),
+  ]);
+  const doDia = (l: { criadoEm: Date }[]) => l.filter((x) => x.criadoEm >= hoje).length;
+  const resumo: [string, { criadoEm: Date }[]][] = [
+    ["Buscas", buscas7],
+    ["Candidatos salvos", salvos7],
+    ["Tentativas de contato", contatos7],
+    ["Entrevistas marcadas", contatos7.filter((c) => c.resultado === "entrevista")],
+  ];
   const entrevistas = contatos.filter((c) => c.resultado === "entrevista");
 
   // Números do topo.
@@ -78,16 +96,20 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
   const porResultado = (Object.keys(RESULTADOS) as Resultado[]).map((r) => [r, contatos.filter((c) => c.resultado === r).length] as const);
 
   // Cruzamento por recrutador.
-  const porRecrutador = empresa.recrutadores.map((r) => {
-    const cs = contatos.filter((c) => c.recrutadorId === r.id);
-    return {
-      nome: r.nome,
-      buscas: buscas.filter((b) => b.recrutadorId === r.id).length,
-      salvos: salvos.filter((s) => s.recrutadorId === r.id).length,
-      contatos: cs.length,
-      entrevistas: cs.filter((c) => c.resultado === "entrevista").length,
-    };
-  });
+  // Ordenado por quem mais busca.
+  const porRecrutador = empresa.recrutadores
+    .map((r) => {
+      const cs = contatos.filter((c) => c.recrutadorId === r.id);
+      return {
+        nome: r.nome,
+        buscas: buscas.filter((b) => b.recrutadorId === r.id).length,
+        salvos: salvos.filter((s) => s.recrutadorId === r.id).length,
+        contatos: cs.length,
+        entrevistas: cs.filter((c) => c.resultado === "entrevista").length,
+        pastas: nasPastas.find((p) => p.recrutadorId === r.id)?._count._all ?? 0,
+      };
+    })
+    .sort((a, b) => b.buscas - a.buscas);
   const maxRec = Math.max(1, ...porRecrutador.flatMap((r) => [r.buscas, r.salvos, r.contatos, r.entrevistas]));
 
   // Candidatos contatados: tentativa mais recente de cada um.
@@ -116,7 +138,7 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <h1 className="text-3xl font-bold sm:text-4xl">Relatórios</h1>
-      <p className="subtitulo mt-2">Buscas, candidatos salvos, contatos e o resultado de cada abordagem.</p>
+      <p className="subtitulo mt-2">O trabalho dos recrutadores: buscas, candidatos salvos, contatos e entrevistas.</p>
 
       <form className="card mt-6 flex flex-wrap items-end gap-x-6 gap-y-4 p-5">
         <label>
@@ -152,7 +174,31 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
         <button className="btn btn-primary">Aplicar</button>
       </form>
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <section className="card mt-6 overflow-x-auto p-5">
+        <h2 className="font-semibold">Hoje e nesta semana</h2>
+        <p className="text-xs text-muted">{rec ? `Só ${rec.nome}.` : "Toda a empresa."} A semana são os últimos 7 dias, contando hoje.</p>
+        <table className="mt-3 w-full min-w-[24rem] text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-muted">
+              <th className="p-2 font-medium">O quê</th>
+              <th className="p-2 font-medium">Hoje</th>
+              <th className="p-2 font-medium">Últimos 7 dias</th>
+            </tr>
+          </thead>
+          <tbody>
+            {resumo.map(([rotulo, l]) => (
+              <tr key={rotulo} className="border-b border-border last:border-0">
+                <th className="p-2 text-left font-normal">{rotulo}</th>
+                <td className="num p-2 font-mono">{doDia(l)}</td>
+                <td className="num p-2 font-mono">{l.length}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <h2 className="mt-10 text-xl font-bold">No período escolhido</h2>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {numeros.map(([rotulo, valor, extra]) => (
           <div key={rotulo} className="card p-4">
             <dt className="text-sm text-muted">{rotulo}</dt>
@@ -251,10 +297,10 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
         </section>
       </div>
 
-      {!rec && empresa.recrutadores.length > 1 && (
+      {!rec && (
         <section className="card mt-6 overflow-x-auto p-5">
           <h2 className="font-semibold">Por recrutador</h2>
-          <p className="text-xs text-muted">Cada número na mesma escala, para comparar a equipe.</p>
+          <p className="text-xs text-muted">Quem mais busca aparece primeiro. Cada número na mesma escala; candidatos nas pastas é o total de hoje.</p>
           <table className="mt-3 w-full min-w-[36rem] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted">
@@ -262,6 +308,7 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
                 {(["buscas", "salvos", "contatos", "entrevistas"] as const).map((s) => (
                   <th key={s} className="p-2 font-medium">{SERIES[s].rotulo}</th>
                 ))}
+                <th className="p-2 font-medium">Candidatos nas pastas</th>
               </tr>
             </thead>
             <tbody>
@@ -276,12 +323,44 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
                       </span>
                     </td>
                   ))}
+                  <td className="num p-2 font-mono">{r.pastas}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </section>
       )}
+
+      <section className="mt-6">
+        <h2 className="text-xl font-bold">Entrevistas</h2>
+        <p className="subtitulo mt-1">Candidatos com entrevista marcada no período e quem marcou.</p>
+        {entrevistas.length === 0 ? (
+          <p className="card mt-4 p-6 text-center text-sm text-muted">Nenhuma entrevista marcada no período.</p>
+        ) : (
+          <div className="card mt-4 overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-muted">
+                  <th className="p-3 font-medium">Candidato</th>
+                  <th className="p-3 font-medium">Marcada por</th>
+                  <th className="p-3 font-medium">Contato registrado por</th>
+                  <th className="p-3 font-medium">Última mudança</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entrevistas.map((c) => (
+                  <tr key={c.id} className="border-b border-border last:border-0">
+                    <td className="p-3"><Candidato login={c.githubLogin} /></td>
+                    <td className="p-3">{(c.alteradoPor ?? c.recrutador)?.nome ?? "Perfil removido"}</td>
+                    <td className="p-3 text-muted">{c.recrutador?.nome ?? "Perfil removido"}</td>
+                    <td className="p-3 text-muted">{c.atualizadoEm.toLocaleDateString("pt-BR")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section className="mt-6">
         <h2 className="text-xl font-bold">Candidatos contatados</h2>
@@ -301,11 +380,7 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
               <tbody>
                 {[...ultimos.values()].map((c) => (
                   <tr key={c.githubLogin} className="border-b border-border last:border-0">
-                    <td className="p-3">
-                      <Link href={`/candidato/${c.githubLogin}`} className="font-semibold text-primary hover:underline">
-                        @{c.githubLogin}
-                      </Link>
-                    </td>
+                    <td className="p-3"><Candidato login={c.githubLogin} /></td>
                     <td className="p-3">{RESULTADOS[c.resultado as Resultado] ?? c.resultado}</td>
                     <td className="num p-3 font-mono">{c.tentativas}</td>
                     <td className="p-3 text-muted">
@@ -325,6 +400,15 @@ async function Conteudo({ searchParams }: { searchParams: SP }) {
         só aparecem em “Toda a empresa”; um favorito removido sai da contagem de salvos, e mover um favorito de pasta passa ele para quem moveu.
       </p>
     </>
+  );
+}
+
+/** O administrador não abre a análise (é dos recrutadores): o link vai para o perfil público no GitHub. */
+function Candidato({ login }: { login: string }) {
+  return (
+    <a href={`https://github.com/${login}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+      @{login} <ExternalLink size={12} aria-label="(abre o GitHub)" />
+    </a>
   );
 }
 

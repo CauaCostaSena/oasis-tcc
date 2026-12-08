@@ -3,14 +3,14 @@
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Camera, Monitor, Moon, Sun, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { salvarAvisos, salvarEmpresa, salvarFoto, salvarNome, trocarPin, trocarSenha } from "@/app/actions/configuracoes";
+import { criarAcessoAdmin, salvarAvisos, salvarFoto, salvarNome, trocarPin } from "@/app/actions/configuracoes";
 import { erroSenha } from "@/lib/senha";
 import { aplicarTema, modoSalvo, type ModoTema } from "@/lib/tema";
 import Avatar, { type RecrutadorAvatar } from "./Avatar";
 import { Switch } from "./Controles";
 import MedidorSenha from "./MedidorSenha";
 
-function useAcao() {
+export function useAcao() {
   const [pendente, iniciar] = useTransition();
   const rodar = (acao: () => Promise<string | undefined>, ok: string, depois?: () => void) =>
     iniciar(async () => {
@@ -22,7 +22,7 @@ function useAcao() {
   return { pendente, rodar };
 }
 
-const campo = (f: HTMLFormElement, k: string) => String(new FormData(f).get(k) ?? "");
+export const campo = (f: HTMLFormElement, k: string) => String(new FormData(f).get(k) ?? "");
 
 export function FormNome({ nome }: { nome: string }) {
   const { pendente, rodar } = useAcao();
@@ -137,7 +137,10 @@ export function FormPin() {
   );
 }
 
-export function FormEmpresa({ nome, email }: { nome: string; email: string }) {
+type AcaoEmpresa = (nome: string, email: string, senha: string) => Promise<string | undefined>;
+
+/** Nome da empresa e e-mail dos recrutadores; a senha de quem confirma vem em `rotuloSenha`. */
+export function FormEmpresa({ nome, email, acao, rotuloSenha }: { nome: string; email: string; acao: AcaoEmpresa; rotuloSenha: string }) {
   const { pendente, rodar } = useAcao();
   return (
     <form
@@ -146,7 +149,7 @@ export function FormEmpresa({ nome, email }: { nome: string; email: string }) {
         e.preventDefault();
         const f = e.currentTarget;
         const [n, m, s] = [campo(f, "nome"), campo(f, "email"), campo(f, "senha")];
-        rodar(() => salvarEmpresa(n, m, s), "Dados da empresa atualizados.", () => {
+        rodar(() => acao(n, m, s), "Dados da empresa atualizados.", () => {
           (f.elements.namedItem("senha") as HTMLInputElement).value = "";
         });
       }}
@@ -156,11 +159,11 @@ export function FormEmpresa({ nome, email }: { nome: string; email: string }) {
         <input name="nome" defaultValue={nome} required minLength={2} className="field mt-1" />
       </label>
       <label className="block text-sm font-medium">
-        E-mail de acesso
+        E-mail dos recrutadores
         <input name="email" type="email" defaultValue={email} required autoComplete="email" className="field mt-1" />
       </label>
       <label className="block text-sm font-medium sm:col-span-2">
-        Senha da empresa, para confirmar
+        {rotuloSenha}
         <input name="senha" type="password" required autoComplete="current-password" className="field mt-1" />
       </label>
       <div className="sm:col-span-2">
@@ -172,7 +175,8 @@ export function FormEmpresa({ nome, email }: { nome: string; email: string }) {
   );
 }
 
-export function FormSenha() {
+/** Troca de senha com medidor. `rotuloAtual` diz qual senha confirma (a própria ou a do administrador). */
+export function FormSenha({ acao, rotuloAtual, botao }: { acao: (atual: string, nova: string) => Promise<string | undefined>; rotuloAtual: string; botao: string }) {
   const { pendente, rodar } = useAcao();
   const [nova, setNova] = useState("");
   return (
@@ -182,14 +186,14 @@ export function FormSenha() {
         e.preventDefault();
         const f = e.currentTarget;
         const [atual, n] = [campo(f, "atual"), campo(f, "nova")];
-        rodar(() => trocarSenha(atual, n), "Senha trocada.", () => {
+        rodar(() => acao(atual, n), "Senha trocada.", () => {
           f.reset();
           setNova("");
         });
       }}
     >
       <label className="block text-sm font-medium">
-        Senha atual
+        {rotuloAtual}
         <input name="atual" type="password" required autoComplete="current-password" className="field mt-1" />
       </label>
       <div>
@@ -212,7 +216,7 @@ export function FormSenha() {
       </div>
       <div className="sm:col-span-2">
         <button disabled={pendente} className="btn btn-outline">
-          Trocar senha
+          {botao}
         </button>
       </div>
     </form>
@@ -270,5 +274,57 @@ export function SwitchAvisos({ ligado }: { ligado: boolean }) {
         }}
       />
     </label>
+  );
+}
+
+/** Contas criadas antes do acesso do administrador: cria o acesso confirmando com a senha da empresa. */
+export function FormCriarAdmin() {
+  const { pendente, rodar } = useAcao();
+  const [nova, setNova] = useState("");
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = e.currentTarget;
+        const [m, s, senha] = [campo(f, "adminEmail"), campo(f, "adminSenha"), campo(f, "senha")];
+        rodar(() => criarAcessoAdmin(m, s, senha), "Acesso do administrador criado. Entre por “Sou administrador” na tela de login.", () => {
+          f.reset();
+          setNova("");
+        });
+      }}
+    >
+      <label className="block text-sm font-medium">
+        E-mail do administrador
+        <input name="adminEmail" type="email" required autoComplete="off" className="field mt-1" />
+      </label>
+      <div>
+        <label className="block text-sm font-medium">
+          Senha do administrador
+          <input
+            name="adminSenha"
+            type="password"
+            required
+            autoComplete="new-password"
+            aria-describedby="medidor-admin"
+            onChange={(e) => {
+              setNova(e.currentTarget.value);
+              e.currentTarget.setCustomValidity(erroSenha(e.currentTarget.value) ?? "");
+            }}
+            className="field mt-1"
+          />
+        </label>
+        <MedidorSenha senha={nova} id="medidor-admin" />
+      </div>
+      <label className="block text-sm font-medium sm:col-span-2">
+        Senha da empresa, para confirmar
+        <input name="senha" type="password" required autoComplete="current-password" className="field mt-1" />
+      </label>
+      <div className="sm:col-span-2">
+        <button disabled={pendente} className="btn btn-primary">
+          Criar acesso do administrador
+        </button>
+      </div>
+    </form>
   );
 }
