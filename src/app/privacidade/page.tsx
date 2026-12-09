@@ -6,8 +6,7 @@ import Logo from "@/components/Logo";
 
 export const metadata: Metadata = { title: "Política de privacidade — Oásis" };
 
-// shortcut: e-mail de contato ainda não definido pelo grupo; trocar o null pelo endereço quando chegar.
-const CONTATO: string | null = null;
+const CONTATO: string | null = "suporteoasis.tcc@gmail.com";
 const ATUALIZADA = "8 de dezembro de 2026";
 
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {

@@ -457,6 +457,49 @@ ALTER TABLE `RemocaoFavorito` ADD CONSTRAINT `RemocaoFavorito_recrutadorId_fkey`
 INSERT INTO `FavoritoPasta` (`empresaId`, `githubLogin`, `pastaId`, `recrutadorId`, `criadoEm`)
 SELECT `empresaId`, `githubLogin`, `pastaId`, `recrutadorId`, `criadoEm` FROM `Favorito` WHERE `pastaId` IS NOT NULL;
 
+-- ===== 20261208120000_admin_assinatura =====
+-- AlterTable
+ALTER TABLE `Empresa` ADD COLUMN `adminEmail` VARCHAR(191) NULL,
+    ADD COLUMN `adminSenhaHash` VARCHAR(191) NULL,
+    ADD COLUMN `periodo` VARCHAR(191) NULL,
+    ADD COLUMN `planoAte` DATETIME(3) NULL,
+    ADD COLUMN `proximoPeriodo` VARCHAR(191) NULL,
+    ADD COLUMN `proximoPlanoId` INTEGER NULL;
+
+-- CreateTable
+CREATE TABLE `Pagamento` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `empresaId` INTEGER NOT NULL,
+    `plano` VARCHAR(191) NOT NULL,
+    `periodo` VARCHAR(191) NOT NULL,
+    `valorCentavos` INTEGER NOT NULL,
+    `metodo` VARCHAR(191) NOT NULL,
+    `detalhe` VARCHAR(191) NULL,
+    `renovacao` BOOLEAN NOT NULL DEFAULT false,
+    `criadoEm` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `Pagamento_empresaId_criadoEm_idx`(`empresaId`, `criadoEm`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateIndex
+CREATE UNIQUE INDEX `Empresa_adminEmail_key` ON `Empresa`(`adminEmail`);
+
+-- AddForeignKey
+ALTER TABLE `Empresa` ADD CONSTRAINT `Empresa_proximoPlanoId_fkey` FOREIGN KEY (`proximoPlanoId`) REFERENCES `Plano`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `Pagamento` ADD CONSTRAINT `Pagamento_empresaId_fkey` FOREIGN KEY (`empresaId`) REFERENCES `Empresa`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+
+-- Os três planos com os limites de src/lib/planos.ts (antes só o Gratuito existia no banco).
+INSERT INTO `Plano` (`nome`, `limiteBuscasMes`, `limiteFavoritos`, `limiteRecrutadores`, `limiteComparar`) VALUES
+  ('Gratuito', 20, 10, 2, 2),
+  ('Profissional', 200, 100, 10, 4),
+  ('Empresarial', -1, -1, -1, 6)
+ON DUPLICATE KEY UPDATE `limiteBuscasMes` = VALUES(`limiteBuscasMes`), `limiteFavoritos` = VALUES(`limiteFavoritos`),
+  `limiteRecrutadores` = VALUES(`limiteRecrutadores`), `limiteComparar` = VALUES(`limiteComparar`);
+
 -- ===== Controle do Prisma: marca as migrations acima como já aplicadas =====
 CREATE TABLE `_prisma_migrations` (
   `id` varchar(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -471,3 +514,4 @@ CREATE TABLE `_prisma_migrations` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO `_prisma_migrations` VALUES ('02be1b6e-0838-4bf8-9472-e23c1d31cdb6','642aceb576907c9a20d3e5e4237cd271ca1d15e92e9d1dc52e3f1893b2115e4d','2026-12-02 00:23:11.476','20261202002256_foto_avisos_contato_alterado',NULL,NULL,'2026-12-02 00:23:10.837',1),('5bb5ae5f-af38-4b60-adcd-ac8b5bb218cf','8e5eabc30d54e20d1f37701baf515b0f9977b1db6b971fde35a57b28030e18cf','2026-11-02 23:47:35.458','20261102234734_init',NULL,NULL,'2026-11-02 23:47:34.712',1),('7b15ce5d-56cb-4563-adfa-4024d4141577','56493432b97a404367dedfaf6b72eb90e6893740937a97a122064b9957b241da','2026-11-03 00:16:14.432','20261103000000_busca_chave',NULL,NULL,'2026-11-03 00:16:14.335',1),('a3ae2053-6835-4d56-ae45-4ff50293868f','7be531e2e6731a5b6769b2ef55291efe18199dd7ec72e6862060982e0669be92','2026-11-14 23:06:59.446','20261114230659_pastas',NULL,NULL,'2026-11-14 23:06:59.297',1),('ac8e1f4d-fdfa-4d51-87ea-bd5f03dad1b0','7cb17a07bbfae38ee14dda06bdaeeb3dbf6a6845b8827d34e47fb807cce42029','2026-11-15 01:48:43.265','20261115014841_funcoes_empresariais',NULL,NULL,'2026-11-15 01:48:41.847',1),('aef5349d-ab79-4a5e-9dc3-b70620da8efd','f8400a2fa07cbf01672b09bb337f2b7d236f15601ab7ada09322df52bc084f3f','2026-11-15 01:54:06.819','20261115015406_comparacao_logins',NULL,NULL,'2026-11-15 01:54:06.705',1),('b2ea5a80-747e-4cfb-9ce5-146fa186ba5f','b71658cbc84ce93a563aef2b666e68e687d03d5c0b07166a504a076bcd81e990','2026-11-03 12:34:19.914','20261103120000_recrutadores',NULL,NULL,'2026-11-03 12:34:19.679',1),('d49d7436-69f5-4f4f-922f-fd07001b1543','43b735d91e4a9aef0d1c9caf19f78ed4dc57623c59f0f0ff32baf2d5a954160f','2026-12-01 21:52:30.634','20261201215219_portfolios_contatos_atributos',NULL,NULL,'2026-12-01 21:52:29.522',1);
 INSERT INTO `_prisma_migrations` VALUES ('dc054dca-05d8-442d-bbbc-e66963e51480','29ed0300ce0be6124ba958c65084887477ea7465815feb94732d48a2423de7fc','2026-12-03 17:34:08.669','20261203173335_favorito_varias_pastas',NULL,NULL,'2026-12-03 17:34:08.214',1);
+INSERT INTO `_prisma_migrations` VALUES ('2808897f-8411-4aab-9933-ea4354b14b5a','cff0070d31146a7d8452cbe0d97bf7d067e5951451069ecb5c2413798bcfe9c4','2026-12-08 12:00:01.000','20261208120000_admin_assinatura',NULL,NULL,'2026-12-08 12:00:00.000',1);

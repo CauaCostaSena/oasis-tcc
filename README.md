@@ -10,6 +10,7 @@ Plataforma web para empresas encontrarem, analisarem e compararem desenvolvedore
 - Favoritos organizados em pastas, avaliações e notificações entre recrutadores
 - Comparação lado a lado, comparações salvas com comentários e perfis semelhantes
 - Histórico de buscas, painel com o uso do plano e tema claro ou escuro
+- Área do administrador com relatórios, gestão dos recrutadores e assinatura simulada (cartão, Pix ou boleto)
 
 **Tecnologias:** Next.js, TypeScript, Tailwind CSS, Prisma e MySQL. Dados do GitHub via Octokit.
 
@@ -109,7 +110,7 @@ Abra http://localhost:3000. Deixe o terminal aberto enquanto usa o site. Para pa
 
 O banco começa vazio.
 
-1. Clique em **Cadastrar** e crie a conta da empresa. O CNPJ precisa ter dígitos válidos; para teste, use `11.222.333/0001-81`. A senha tem no mínimo 8 caracteres.
+1. Clique em **Cadastrar** e crie a conta da empresa. O CNPJ precisa ter dígitos válidos; para teste, use `11.222.333/0001-81`. O cadastro pede dois acessos: o dos recrutadores e o do administrador, cada um com e-mail e senha. As duas senhas precisam ser diferentes e ter pelo menos 8 caracteres, uma letra maiúscula, uma minúscula, um número e um símbolo. Escolha o plano Gratuito (os pagos levam ao pagamento simulado).
 2. Crie um **perfil de recrutador** com um PIN de 4 números.
 3. Faça uma busca.
 
